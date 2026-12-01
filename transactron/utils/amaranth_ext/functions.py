@@ -165,7 +165,7 @@ def count_leading_zeros(value: ValueLike) -> Value:
 
 
 def rotate_right(value: Value, shift: ValueLike) -> Value:
-    """Compotes the rotation of a signal to the right by given amount.
+    """Computes the rotation of a signal to the right by given amount.
 
     Parameters
     ----------
