@@ -180,7 +180,7 @@ def rotate_right(value: Value, shift: ValueLike) -> Value:
 
 
 def rotate_left(value: Value, shift: ValueLike) -> Value:
-    """Compotes the rotation of a signal to the left by given amount.
+    """Computes the rotation of a signal to the left by given amount.
 
     Parameters
     ----------
