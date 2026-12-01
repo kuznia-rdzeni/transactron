@@ -191,7 +191,7 @@ def rotate_left(value: Value, shift: ValueLike) -> Value:
     """
     if isinstance(shift, int):
         return value.rotate_left(shift)
-    return (value.replicate(2) << shift)[len(value):][:len(value)]
+    return (value.replicate(2) << shift)[len(value) :][: len(value)]
 
 
 def cyclic_mask_count(bits: int, start: ValueLike, count: ValueLike):
