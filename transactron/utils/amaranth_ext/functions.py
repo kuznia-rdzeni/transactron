@@ -189,7 +189,9 @@ def rotate_left(value: Value, shift: ValueLike) -> Value:
     shift : ValueLike
         Amount of bits to rotate by. Must be ``< len(value)``.
     """
-    return rotate_right(value[::-1], shift)[::-1]
+    if isinstance(shift, int):
+        return value.rotate_left(shift)
+    return (value.replicate(2) << shift)[len(value):][:len(value)]
 
 
 def cyclic_mask_count(bits: int, start: ValueLike, count: ValueLike):
@@ -207,8 +209,7 @@ def cyclic_mask_count(bits: int, start: ValueLike, count: ValueLike):
         Count of bits to set. Must be ``<= bits``.
     """
     data = ~(C(~0, bits) << count)[:bits]  # mask with ``count`` ones starting from bit 0
-    data = data << start  # move the mask to ``start``
-    return data[:bits] | data[bits:][:bits]  # handle wrap aournd
+    return rotate_left(data, start)
 
 
 def cyclic_mask(bits: int, start: ValueLike, end: ValueLike):
