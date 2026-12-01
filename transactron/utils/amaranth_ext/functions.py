@@ -170,8 +170,8 @@ def cyclic_mask(bits: int, start: ValueLike, end: ValueLike):
     start = Value.cast(start).as_unsigned()
     end = Value.cast(end).as_unsigned()
 
-    ge_start = (C(~0, bits) << start)[:bits]  # bit i set iff i >= start
-    gt_end = Cat(C(0, 1), (C(~0, bits) << end)[: bits - 1])  # bit i set iff i > end
+    ge_start = (C(~0, bits) << start)[:bits]
+    gt_end = (C(~1, bits) << end)[:bits]
 
     return ge_start ^ gt_end ^ (start > end).replicate(bits)
 
