@@ -5,6 +5,7 @@ from collections.abc import Iterable
 from amaranth import *
 from amaranth import ValueCastable
 from amaranth.lib.data import ArrayLayout, View
+from amaranth.lib.wiring import Component, In, Out
 from amaranth_types import FlatValueLike, HasElaborate, ShapeLike, ModuleLike, ValueLike
 
 from transactron.utils.amaranth_ext.functions import one_hot_mux, shape_of, top_module
@@ -137,7 +138,7 @@ class ModuleConnector(Elaboratable):
         return m
 
 
-class OneHotRoundRobin(Elaboratable):
+class OneHotRoundRobin(Component):
     """Scheduler
 
     An implementation of a round-robin scheduler, which is used in the
@@ -157,6 +158,10 @@ class OneHotRoundRobin(Elaboratable):
         Signal that `grant` signals are valid.
     """
 
+    requests: Signal
+    grant: Signal
+    valid: Signal
+
     def __init__(self, count: int):
         """
         Parameters
@@ -168,9 +173,7 @@ class OneHotRoundRobin(Elaboratable):
             raise ValueError(f"Count must be a non-negative integer, not {count!r}")
         self.count = count
 
-        self.requests = Signal(count)
-        self.grant = Signal(count, init=1)
-        self.valid = Signal()
+        super().__init__({"requests": In(count), "grant": Out(count, init=1), "valid": Out(1)})
 
     def elaborate(self, platform):
         m = Module()
@@ -193,7 +196,7 @@ class OneHotRoundRobin(Elaboratable):
         return m
 
 
-class RoundRobin(Elaboratable):
+class RoundRobin(Component):
     """Round-robin scheduler.
     For a given set of requests, the round-robin scheduler will
     grant one request. Once it grants a request, if any other
@@ -222,14 +225,16 @@ class RoundRobin(Elaboratable):
         otherwise, i.e. if no requests are active.
     """
 
+    requests: Signal
+    grant: Signal
+    valid: Signal
+
     def __init__(self, *, count):
         if not isinstance(count, int) or count < 0:
             raise ValueError(f"Count must be a non-negative integer, not {count!r}")
         self.count = count
 
-        self.requests = Signal(count)
-        self.grant = Signal(range(count))
-        self.valid = Signal()
+        super().__init__({"requests": In(count), "grant": Out(range(count)), "valid": Out(1)})
 
     def elaborate(self, platform):
         m = Module()
@@ -249,7 +254,7 @@ class RoundRobin(Elaboratable):
         return m
 
 
-class MultiPriorityEncoder(Elaboratable):
+class MultiPriorityEncoder(Component):
     """Priority encoder with more outputs
 
     This is an extension of the `PriorityEncoder` from amaranth that supports
@@ -271,12 +276,19 @@ class MultiPriorityEncoder(Elaboratable):
         are at the beginning of the array.
     """
 
+    input: Signal
+    outputs: View[ArrayLayout]
+
     def __init__(self, input_width: int, outputs_count: int):
         self.input_width = input_width
         self.outputs_count = outputs_count
 
-        self.input = Signal(self.input_width)
-        self.outputs = Signal(ArrayLayout(Option(range(self.input_width)), self.outputs_count))
+        super().__init__(
+            {
+                "input": In(self.input_width),
+                "outputs": Out(ArrayLayout(Option(range(self.input_width)), self.outputs_count)),
+            }
+        )
 
     @staticmethod
     def create(
@@ -378,7 +390,7 @@ class MultiPriorityEncoder(Elaboratable):
         return m
 
 
-class RingMultiPriorityEncoder(Elaboratable):
+class RingMultiPriorityEncoder(Component):
     """Priority encoder with one or more outputs and flexible start
 
     This is an extension of the `MultiPriorityEncoder` that supports
@@ -401,7 +413,7 @@ class RingMultiPriorityEncoder(Elaboratable):
         Signal with 1 on `i`-th bit if `i` can be selected by encoder
     first : Signal, in
         Index of the first bit in the `input`. Inclusive.
-    last : Signal, out
+    last : Signal, in
         Index of the last bit in the `input`. Exclusive.
     outputs : Signal(ArrayLayout(Option(range(input_width)), outputs_count)), out
         Optional selected indices, sorted in ascending order. If the number
@@ -409,14 +421,23 @@ class RingMultiPriorityEncoder(Elaboratable):
         are at the beginning of the array.
     """
 
+    input: Signal
+    first: Signal
+    last: Signal
+    outputs: View[ArrayLayout]
+
     def __init__(self, input_width: int, outputs_count: int):
         self.input_width = input_width
         self.outputs_count = outputs_count
 
-        self.input = Signal(self.input_width)
-        self.first = Signal(range(self.input_width))
-        self.last = Signal(range(self.input_width))
-        self.outputs = Signal(ArrayLayout(Option(range(self.input_width)), self.outputs_count))
+        super().__init__(
+            {
+                "input": In(self.input_width),
+                "first": In(range(self.input_width)),
+                "last": In(range(self.input_width)),
+                "outputs": Out(ArrayLayout(Option(range(self.input_width)), self.outputs_count)),
+            }
+        )
 
     @staticmethod
     def create(
@@ -525,7 +546,7 @@ class RingMultiPriorityEncoder(Elaboratable):
         return m
 
 
-class StableSelectingNetwork(Elaboratable):
+class StableSelectingNetwork(Component):
     """A network that groups inputs with a valid bit set.
 
     The circuit takes `n` inputs with a valid signal each and
@@ -550,15 +571,23 @@ class StableSelectingNetwork(Elaboratable):
 
     """
 
+    inputs: View[ArrayLayout]
+    valids: Signal
+    outputs: View[ArrayLayout]
+    output_cnt: Signal
+
     def __init__(self, n: int, shape: ShapeLike):
         self.n = n
         self.shape = shape
 
-        self.inputs = Signal(ArrayLayout(shape, n))
-        self.valids = Signal(n)
-
-        self.outputs = Signal(ArrayLayout(shape, n))
-        self.output_cnt = Signal(range(n + 1))
+        super().__init__(
+            {
+                "inputs": In(ArrayLayout(shape, n)),
+                "valids": In(n),
+                "outputs": Out(ArrayLayout(shape, n)),
+                "output_cnt": Out(range(n + 1)),
+            }
+        )
 
     def elaborate(self, platform):
         m = Module()
@@ -604,7 +633,7 @@ class StableSelectingNetwork(Elaboratable):
         return m
 
 
-class OneHotMux(Elaboratable):
+class OneHotMux(Component):
     """One-hot multiplexer."""
 
     inputs: View
@@ -641,11 +670,10 @@ class OneHotMux(Elaboratable):
             input when all select bits are 0. If False, the output is zero when inputs_count > 1,
             the only value if inputs_count == 1 and 0 vector if inputs_count == 0.
         """
-        self.inputs = Signal(ArrayLayout(shape, inputs_count))
-        self.select = Signal(inputs_count)
+        members = {"inputs": In(ArrayLayout(shape, inputs_count)), "select": In(inputs_count), "output": Out(shape)}
         if has_default:
-            self.default_input = Signal(shape)  # type: ignore
-        self.output = Signal(shape)  # type: ignore
+            members["default_input"] = In(shape)
+        super().__init__(members)
 
         self.shape = Shape.cast(shape)
         self.priority = priority
