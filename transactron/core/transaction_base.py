@@ -13,11 +13,11 @@ __all__ = ["Priority", "TransactionBase"]
 
 
 class Priority(Enum):
-    #: Conflicting transactions/methods don't have a priority order.
+    #: Conflicting transactions/methods don't have a scheduling order.
     UNDEFINED = auto()
-    #: Left transaction/method is prioritized over the right one.
+    #: Left transaction/method is scheduled before the right one.
     LEFT = auto()
-    #: Right transaction/method is prioritized over the left one.
+    #: Right transaction/method is scheduled before the left one.
     RIGHT = auto()
 
 
@@ -53,7 +53,7 @@ class TransactionBase[T: TransactionBase](Owned, Protocol):
     def add_conflict(self, end: T, priority: Priority = Priority.UNDEFINED) -> None:
         r"""Registers a conflict.
 
-        Record that that the given `Transaction` or `Method` cannot execute
+        Record that the given `Transaction` or `Method` cannot execute
         simultaneously with this `Method` or `Transaction`. Typical reason
         is using a common resource (register write or memory port).
 
@@ -62,8 +62,9 @@ class TransactionBase[T: TransactionBase](Owned, Protocol):
         end: Transaction or Method
             The conflicting `Transaction` or `Method`
         priority: Priority, optional
-            Is one of conflicting `Transaction`\s or `Method`\s prioritized?
-            Defaults to undefined priority relation.
+            Scheduling order between the conflicting `Transaction`\s or
+            `Method`\s. The left one is this `Transaction` or `Method`,
+            the right one is `end`. Defaults to no scheduling order.
         """
         self.relations.append(
             RelationBase(end=end, priority=priority, conflict=True, silence_warning=self.owner != end.owner)
@@ -72,8 +73,8 @@ class TransactionBase[T: TransactionBase](Owned, Protocol):
     def schedule_before(self, end: T, *, ready_dependent: bool = False) -> None:
         """Adds a priority relation.
 
-        Record that that the given `Transaction` or `Method` needs to be
-        scheduled before this `Method` or `Transaction`, without adding
+        Record that this `Transaction` or `Method` needs to be
+        scheduled before the given `Method` or `Transaction`, without adding
         a conflict. Typical reason is data forwarding.
 
         Parameters
