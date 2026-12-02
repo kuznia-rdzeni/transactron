@@ -1032,6 +1032,25 @@ the mask wraps around.</p>
 </dd></dl>
 
 <dl class="py function">
+<dt class="sig sig-object py" id="transactron.utils.amaranth_ext.functions.cyclic_mask_count">
+<span class="sig-prename descclassname"><span class="pre">transactron.utils.amaranth_ext.functions.</span></span><span class="sig-name descname"><span class="pre">cyclic_mask_count</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">bits</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">start</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><span class="pre">Enum</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.ValueCastable" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">ValueCastable</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">count</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><span class="pre">Enum</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.ValueCastable" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">ValueCastable</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.amaranth_ext.functions.cyclic_mask_count" title="Link to this definition"></a></dt>
+<dd><p>Generate <code class="docutils literal notranslate"><span class="pre">bits</span></code> bit-wide mask with ones from <code class="docutils literal notranslate"><span class="pre">start</span></code> position and <code class="docutils literal notranslate"><span class="pre">count</span></code> bits long
+wrapping around if necessary.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>bits</strong><span class="classifier">int</span></dt><dd><p>Width of the mask.</p>
+</dd>
+<dt><strong>start</strong><span class="classifier">ValueLike</span></dt><dd><p>The position of the first bit to set. Must be <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">bits</span></code>.</p>
+</dd>
+<dt><strong>count</strong><span class="classifier">ValueLike</span></dt><dd><p>Count of bits to set. Must be <code class="docutils literal notranslate"><span class="pre">&lt;=</span> <span class="pre">bits</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
 <dt class="sig sig-object py" id="transactron.utils.amaranth_ext.functions.extract_lowest_set_bit">
 <span class="sig-prename descclassname"><span class="pre">transactron.utils.amaranth_ext.functions.</span></span><span class="sig-name descname"><span class="pre">extract_lowest_set_bit</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span></span><a class="headerlink" href="#transactron.utils.amaranth_ext.functions.extract_lowest_set_bit" title="Link to this definition"></a></dt>
 <dd><p>Extracts the least significant set bit from the input value.
@@ -1241,6 +1260,38 @@ If False, the output is undefined if multiple select signals are set.</p>
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>value</strong><span class="classifier">ValueLike</span></dt><dd><p>The input signal.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="transactron.utils.amaranth_ext.functions.rotate_left">
+<span class="sig-prename descclassname"><span class="pre">transactron.utils.amaranth_ext.functions.</span></span><span class="sig-name descname"><span class="pre">rotate_left</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">shift</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><span class="pre">Enum</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.ValueCastable" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">ValueCastable</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span></span><a class="headerlink" href="#transactron.utils.amaranth_ext.functions.rotate_left" title="Link to this definition"></a></dt>
+<dd><p>Computes the rotation of a signal to the left by given amount.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>value</strong><span class="classifier">Value</span></dt><dd><p>The input signal.</p>
+</dd>
+<dt><strong>shift</strong><span class="classifier">ValueLike</span></dt><dd><p>Amount of bits to rotate by. Must be <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">len(value)</span></code>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="transactron.utils.amaranth_ext.functions.rotate_right">
+<span class="sig-prename descclassname"><span class="pre">transactron.utils.amaranth_ext.functions.</span></span><span class="sig-name descname"><span class="pre">rotate_right</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">shift</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><span class="pre">Enum</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.ValueCastable" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">ValueCastable</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span></span><a class="headerlink" href="#transactron.utils.amaranth_ext.functions.rotate_right" title="Link to this definition"></a></dt>
+<dd><p>Computes the rotation of a signal to the right by given amount.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>value</strong><span class="classifier">Value</span></dt><dd><p>The input signal.</p>
+</dd>
+<dt><strong>shift</strong><span class="classifier">ValueLike</span></dt><dd><p>Amount of bits to rotate by. Must be <code class="docutils literal notranslate"><span class="pre">&lt;</span> <span class="pre">len(value)</span></code>.</p>
 </dd>
 </dl>
 </dd>
@@ -2190,7 +2241,7 @@ The entries of <cite>data</cite> must be of the same width.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 07:23 2026-12-01.
+      <span class="lastupdated">Last updated on 08:05 2026-12-02.
       </span></p>
   </div>
 
