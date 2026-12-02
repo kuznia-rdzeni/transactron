@@ -48,6 +48,7 @@ transactron.core.method module
 ------------------------------
 
 .. automodule:: transactron.core.method
+   :inherited-members: object, Sequence
    :members:
    :show-inheritance:
    :undoc-members:
@@ -80,6 +81,7 @@ transactron.core.transaction module
 -----------------------------------
 
 .. automodule:: transactron.core.transaction
+   :inherited-members: object, Sequence
    :members:
    :show-inheritance:
    :undoc-members:

@@ -524,6 +524,27 @@ Alternatively, the source location to use instead of the default.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.method.Method.add_conflict">
+<span class="sig-name descname"><span class="pre">add_conflict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.core.transaction_base.Priority" title="transactron.core.transaction_base.Priority"><span class="pre">Priority</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Priority.UNDEFINED</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.method.Method.add_conflict" title="Link to this definition"></a></dt>
+<dd><p>Registers a conflict.</p>
+<p>Record that the given <cite>Transaction</cite> or <cite>Method</cite> cannot execute
+simultaneously with this <cite>Method</cite> or <cite>Transaction</cite>. Typical reason
+is using a common resource (register write or memory port).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>end: Transaction or Method</strong></dt><dd><p>The conflicting <cite>Transaction</cite> or <cite>Method</cite></p>
+</dd>
+<dt><strong>priority: Priority, optional</strong></dt><dd><p>Scheduling order between the conflicting <cite>Transaction</cite>s or
+<cite>Method</cite>s. The left one is this <cite>Transaction</cite> or <cite>Method</cite>,
+the right one is <cite>end</cite>. Defaults to no scheduling order.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="transactron.core.method.Method.body">
 <span class="sig-name descname"><span class="pre">body</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">m:</span> <span class="pre">~transactron.core.tmodule.TModule,</span> <span class="pre">*,</span> <span class="pre">ready:</span> <span class="pre">~amaranth.hdl._ast.Value</span> <span class="pre">|</span> <span class="pre">int</span> <span class="pre">|</span> <span class="pre">~enum.Enum</span> <span class="pre">|</span> <span class="pre">~amaranth.hdl._ast.ValueCastable</span> <span class="pre">=</span> <span class="pre">(const</span> <span class="pre">1'd1),</span> <span class="pre">out:</span> <span class="pre">~amaranth.hdl._ast.Value</span> <span class="pre">|</span> <span class="pre">int</span> <span class="pre">|</span> <span class="pre">~enum.Enum</span> <span class="pre">|</span> <span class="pre">~amaranth.hdl._ast.ValueCastable</span> <span class="pre">=</span> <span class="pre">(const</span> <span class="pre">0'd0),</span> <span class="pre">**kwargs:</span> <span class="pre">~typing.Unpack[~transactron.core.body.BodyParams]</span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><span class="pre">Iterator</span></a><span class="p"><span class="pre">[</span></span><span class="pre">View</span><span class="p"><span class="pre">[</span></span><span class="pre">StructLayout</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#transactron.core.method.Method.body" title="Link to this definition"></a></dt>
 <dd><p>Define method body</p>
@@ -593,6 +614,11 @@ transactions.</p>
 <span class="sig-name descname"><span class="pre">debug_signals</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="transactron.utils.html#transactron.utils.typing.DebugBundle" title="transactron.utils.typing.DebugBundle"><span class="pre">DebugBundle</span></a></span></span><a class="headerlink" href="#transactron.core.method.Method.debug_signals" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.method.Method.independent_list">
+<span class="sig-name descname"><span class="pre">independent_list</span></span><a class="headerlink" href="#transactron.core.method.Method.independent_list" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
 <dl class="py property">
 <dt class="sig sig-object py" id="transactron.core.method.Method.layout_in">
 <span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">layout_in</span></span><a class="headerlink" href="#transactron.core.method.Method.layout_in" title="Link to this definition"></a></dt>
@@ -627,6 +653,21 @@ transactions.</p>
 </dl>
 </dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.method.Method.name">
+<span class="sig-name descname"><span class="pre">name</span></span><a class="headerlink" href="#transactron.core.method.Method.name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.core.method.Method.owned_name">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">owned_name</span></span><a class="headerlink" href="#transactron.core.method.Method.owned_name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.method.Method.owner">
+<span class="sig-name descname"><span class="pre">owner</span></span><a class="headerlink" href="#transactron.core.method.Method.owner" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.core.method.Method.provide">
 <span class="sig-name descname"><span class="pre">provide</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.core.method.Method" title="transactron.core.method.Method"><span class="pre">Method</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.core.method.Method.provide" title="Link to this definition"></a></dt>
@@ -642,6 +683,76 @@ output data layouts of this method and <cite>method</cite> must match.</p>
 </dd>
 </dl>
 </dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.method.Method.relations">
+<span class="sig-name descname"><span class="pre">relations</span></span><a class="headerlink" href="#transactron.core.method.Method.relations" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.method.Method.schedule_before">
+<span class="sig-name descname"><span class="pre">schedule_before</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ready_dependent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.method.Method.schedule_before" title="Link to this definition"></a></dt>
+<dd><p>Adds a priority relation.</p>
+<p>Record that this <cite>Transaction</cite> or <cite>Method</cite> needs to be
+scheduled before the given <cite>Method</cite> or <cite>Transaction</cite>, without adding
+a conflict. Typical reason is data forwarding.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>end: Transaction or Method</strong></dt><dd><p>The other <cite>Transaction</cite> or <cite>Method</cite></p>
+</dd>
+<dt><strong>ready_dependent: bool</strong></dt><dd><p>If true, the manager additionally requires the relation source
+to be ready when scheduling the destination transaction.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.method.Method.simultaneous">
+<span class="sig-name descname"><span class="pre">simultaneous</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">others</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.method.Method.simultaneous" title="Link to this definition"></a></dt>
+<dd><p>Adds simultaneity relations.</p>
+<p>The given <cite>Transaction</cite>s or <cite>Method`</cite>s will execute simultaneously
+(in the same clock cycle) with this <cite>Transaction</cite> or <cite>Method</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>*others: Transaction or Method</strong></dt><dd><p>The <cite>Transaction</cite>s or <cite>Method</cite>s to be executed simultaneously.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.method.Method.simultaneous_alternatives">
+<span class="sig-name descname"><span class="pre">simultaneous_alternatives</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">others</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.method.Method.simultaneous_alternatives" title="Link to this definition"></a></dt>
+<dd><p>Adds exclusive simultaneity relations.</p>
+<p>Each of the given <cite>Transaction</cite>s or <cite>Method`</cite>s will execute
+simultaneously (in the same clock cycle) with this <cite>Transaction</cite> or
+<cite>Method</cite>. However, each of the given <cite>Transaction</cite>s or <cite>Method</cite>s
+will be separately considered for execution.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>*others: Transaction or Method</strong></dt><dd><p>The <cite>Transaction</cite>s or <cite>Method</cite>s to be executed simultaneously,
+but mutually exclusive, with this <cite>Transaction</cite> or <cite>Method</cite>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.method.Method.simultaneous_list">
+<span class="sig-name descname"><span class="pre">simultaneous_list</span></span><a class="headerlink" href="#transactron.core.method.Method.simultaneous_list" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.method.Method.src_loc">
+<span class="sig-name descname"><span class="pre">src_loc</span></span><a class="headerlink" href="#transactron.core.method.Method.src_loc" title="Link to this definition"></a></dt>
+<dd></dd></dl>
 
 </dd></dl>
 
@@ -1025,6 +1136,27 @@ Alternatively, the source location to use instead of the default.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.add_conflict">
+<span class="sig-name descname"><span class="pre">add_conflict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.core.transaction_base.Priority" title="transactron.core.transaction_base.Priority"><span class="pre">Priority</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Priority.UNDEFINED</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.add_conflict" title="Link to this definition"></a></dt>
+<dd><p>Registers a conflict.</p>
+<p>Record that the given <cite>Transaction</cite> or <cite>Method</cite> cannot execute
+simultaneously with this <cite>Method</cite> or <cite>Transaction</cite>. Typical reason
+is using a common resource (register write or memory port).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>end: Transaction or Method</strong></dt><dd><p>The conflicting <cite>Transaction</cite> or <cite>Method</cite></p>
+</dd>
+<dt><strong>priority: Priority, optional</strong></dt><dd><p>Scheduling order between the conflicting <cite>Transaction</cite>s or
+<cite>Method</cite>s. The left one is this <cite>Transaction</cite> or <cite>Method</cite>,
+the right one is <cite>end</cite>. Defaults to no scheduling order.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="transactron.core.transaction.Transaction.always_body">
 <span class="sig-name descname"><span class="pre">always_body</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.core.tmodule.TModule" title="transactron.core.tmodule.TModule"><span class="pre">TModule</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">log</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="transactron.utils.html#transactron.utils.logging.HardwareLogger" title="transactron.utils.logging.HardwareLogger"><span class="pre">HardwareLogger</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">*</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ready</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><span class="pre">Enum</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.ValueCastable" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">ValueCastable</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">(const</span> <span class="pre">1'd1)</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><span class="pre">Iterator</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.core.transaction.Transaction" title="transactron.core.transaction.Transaction"><span class="pre">Transaction</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.always_body" title="Link to this definition"></a></dt>
 <dd></dd></dl>
@@ -1058,6 +1190,96 @@ every clock cycle.</p>
 <span class="sig-name descname"><span class="pre">debug_signals</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="transactron.utils.html#transactron.utils.typing.DebugBundle" title="transactron.utils.typing.DebugBundle"><span class="pre">DebugBundle</span></a></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.debug_signals" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.independent_list">
+<span class="sig-name descname"><span class="pre">independent_list</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">T</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.independent_list" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.name">
+<span class="sig-name descname"><span class="pre">name</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span><a class="headerlink" href="#transactron.core.transaction.Transaction.name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.owned_name">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">owned_name</span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.owned_name" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.owner">
+<span class="sig-name descname"><span class="pre">owner</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Elaboratable</span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><a class="headerlink" href="#transactron.core.transaction.Transaction.owner" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.relations">
+<span class="sig-name descname"><span class="pre">relations</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">RelationBase</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.relations" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.schedule_before">
+<span class="sig-name descname"><span class="pre">schedule_before</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ready_dependent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.schedule_before" title="Link to this definition"></a></dt>
+<dd><p>Adds a priority relation.</p>
+<p>Record that this <cite>Transaction</cite> or <cite>Method</cite> needs to be
+scheduled before the given <cite>Method</cite> or <cite>Transaction</cite>, without adding
+a conflict. Typical reason is data forwarding.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>end: Transaction or Method</strong></dt><dd><p>The other <cite>Transaction</cite> or <cite>Method</cite></p>
+</dd>
+<dt><strong>ready_dependent: bool</strong></dt><dd><p>If true, the manager additionally requires the relation source
+to be ready when scheduling the destination transaction.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.simultaneous">
+<span class="sig-name descname"><span class="pre">simultaneous</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">others</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.simultaneous" title="Link to this definition"></a></dt>
+<dd><p>Adds simultaneity relations.</p>
+<p>The given <cite>Transaction</cite>s or <cite>Method`</cite>s will execute simultaneously
+(in the same clock cycle) with this <cite>Transaction</cite> or <cite>Method</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>*others: Transaction or Method</strong></dt><dd><p>The <cite>Transaction</cite>s or <cite>Method</cite>s to be executed simultaneously.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.simultaneous_alternatives">
+<span class="sig-name descname"><span class="pre">simultaneous_alternatives</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">others</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.simultaneous_alternatives" title="Link to this definition"></a></dt>
+<dd><p>Adds exclusive simultaneity relations.</p>
+<p>Each of the given <cite>Transaction</cite>s or <cite>Method`</cite>s will execute
+simultaneously (in the same clock cycle) with this <cite>Transaction</cite> or
+<cite>Method</cite>. However, each of the given <cite>Transaction</cite>s or <cite>Method</cite>s
+will be separately considered for execution.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>*others: Transaction or Method</strong></dt><dd><p>The <cite>Transaction</cite>s or <cite>Method</cite>s to be executed simultaneously,
+but mutually exclusive, with this <cite>Transaction</cite> or <cite>Method</cite>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.simultaneous_list">
+<span class="sig-name descname"><span class="pre">simultaneous_list</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><span class="pre">T</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.simultaneous_list" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.core.transaction.Transaction.src_loc">
+<span class="sig-name descname"><span class="pre">src_loc</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.core.transaction.Transaction.src_loc" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
 </dd></dl>
 
 </section>
@@ -1070,19 +1292,19 @@ every clock cycle.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.core.transaction_base.Priority.LEFT">
 <span class="sig-name descname"><span class="pre">LEFT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#transactron.core.transaction_base.Priority.LEFT" title="Link to this definition"></a></dt>
-<dd><p>Left transaction/method is prioritized over the right one.</p>
+<dd><p>Left transaction/method is scheduled before the right one.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.core.transaction_base.Priority.RIGHT">
 <span class="sig-name descname"><span class="pre">RIGHT</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#transactron.core.transaction_base.Priority.RIGHT" title="Link to this definition"></a></dt>
-<dd><p>Right transaction/method is prioritized over the left one.</p>
+<dd><p>Right transaction/method is scheduled before the left one.</p>
 </dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.core.transaction_base.Priority.UNDEFINED">
 <span class="sig-name descname"><span class="pre">UNDEFINED</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#transactron.core.transaction_base.Priority.UNDEFINED" title="Link to this definition"></a></dt>
-<dd><p>Conflicting transactions/methods don’t have a priority order.</p>
+<dd><p>Conflicting transactions/methods don’t have a scheduling order.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1100,7 +1322,7 @@ every clock cycle.</p>
 <dt class="sig sig-object py" id="transactron.core.transaction_base.TransactionBase.add_conflict">
 <span class="sig-name descname"><span class="pre">add_conflict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">priority</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.core.transaction_base.Priority" title="transactron.core.transaction_base.Priority"><span class="pre">Priority</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">Priority.UNDEFINED</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.transaction_base.TransactionBase.add_conflict" title="Link to this definition"></a></dt>
 <dd><p>Registers a conflict.</p>
-<p>Record that that the given <cite>Transaction</cite> or <cite>Method</cite> cannot execute
+<p>Record that the given <cite>Transaction</cite> or <cite>Method</cite> cannot execute
 simultaneously with this <cite>Method</cite> or <cite>Transaction</cite>. Typical reason
 is using a common resource (register write or memory port).</p>
 <dl class="field-list simple">
@@ -1108,8 +1330,9 @@ is using a common resource (register write or memory port).</p>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>end: Transaction or Method</strong></dt><dd><p>The conflicting <cite>Transaction</cite> or <cite>Method</cite></p>
 </dd>
-<dt><strong>priority: Priority, optional</strong></dt><dd><p>Is one of conflicting <cite>Transaction</cite>s or <cite>Method</cite>s prioritized?
-Defaults to undefined priority relation.</p>
+<dt><strong>priority: Priority, optional</strong></dt><dd><p>Scheduling order between the conflicting <cite>Transaction</cite>s or
+<cite>Method</cite>s. The left one is this <cite>Transaction</cite> or <cite>Method</cite>,
+the right one is <cite>end</cite>. Defaults to no scheduling order.</p>
 </dd>
 </dl>
 </dd>
@@ -1130,8 +1353,8 @@ Defaults to undefined priority relation.</p>
 <dt class="sig sig-object py" id="transactron.core.transaction_base.TransactionBase.schedule_before">
 <span class="sig-name descname"><span class="pre">schedule_before</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">end</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">ready_dependent</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.core.transaction_base.TransactionBase.schedule_before" title="Link to this definition"></a></dt>
 <dd><p>Adds a priority relation.</p>
-<p>Record that that the given <cite>Transaction</cite> or <cite>Method</cite> needs to be
-scheduled before this <cite>Method</cite> or <cite>Transaction</cite>, without adding
+<p>Record that this <cite>Transaction</cite> or <cite>Method</cite> needs to be
+scheduled before the given <cite>Method</cite> or <cite>Transaction</cite>, without adding
 a conflict. Typical reason is data forwarding.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -1211,7 +1434,7 @@ but mutually exclusive, with this <cite>Transaction</cite> or <cite>Method</cite
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 09:40 2026-12-02.
+      <span class="lastupdated">Last updated on 12:50 2026-12-02.
       </span></p>
   </div>
 
