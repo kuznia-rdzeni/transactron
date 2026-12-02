@@ -37,9 +37,9 @@ class Encoder(Component):
         Invalid: either none or multiple input bits are asserted.
     """
 
-    i: Signal
-    o: Signal
-    n: Signal
+    i: Value
+    o: Value
+    n: Value
 
     def __init__(self, width: int):
         self.width = width
@@ -79,9 +79,9 @@ class PriorityEncoder(Component):
         Invalid: no input bits are asserted.
     """
 
-    i: Signal
-    o: Signal
-    n: Signal
+    i: Value
+    o: Value
+    n: Value
 
     def __init__(self, width: int):
         self.width = width
@@ -116,9 +116,9 @@ class Decoder(Component):
         Invalid, no output bits are to be asserted.
     """
 
-    i: Signal
-    n: Signal
-    o: Signal
+    i: Value
+    n: Value
+    o: Value
 
     def __init__(self, width: int):
         self.width = width
@@ -159,8 +159,8 @@ class GrayEncoder(Component):
         Encoded Gray code.
     """
 
-    i: Signal
-    o: Signal
+    i: Value
+    o: Value
 
     def __init__(self, width: int):
         self.width = width
@@ -189,8 +189,8 @@ class GrayDecoder(Component):
         Decoded natural binary.
     """
 
-    i: Signal
-    o: Signal
+    i: Value
+    o: Value
 
     def __init__(self, width: int):
         self.width = width

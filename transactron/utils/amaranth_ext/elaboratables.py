@@ -158,9 +158,9 @@ class OneHotRoundRobin(Component):
         Signal that `grant` signals are valid.
     """
 
-    requests: Signal
-    grant: Signal
-    valid: Signal
+    requests: Value
+    grant: Value
+    valid: Value
 
     def __init__(self, count: int):
         """
@@ -225,9 +225,9 @@ class RoundRobin(Component):
         otherwise, i.e. if no requests are active.
     """
 
-    requests: Signal
-    grant: Signal
-    valid: Signal
+    requests: Value
+    grant: Value
+    valid: Value
 
     def __init__(self, *, count):
         if not isinstance(count, int) or count < 0:
@@ -276,7 +276,7 @@ class MultiPriorityEncoder(Component):
         are at the beginning of the array.
     """
 
-    input: Signal
+    input: Value
     outputs: View[ArrayLayout]
 
     def __init__(self, input_width: int, outputs_count: int):
@@ -352,7 +352,7 @@ class MultiPriorityEncoder(Component):
         lst = MultiPriorityEncoder.create(m, input_width, input, outputs_count=1, name=name)
         return lst[0]
 
-    def _build_tree(self, m: Module, in_sig: Signal, start_idx: int):
+    def _build_tree(self, m: Module, in_sig: Value, start_idx: int):
         assert len(in_sig) > 0
         level_outputs = [
             Signal(Option(range(self.input_width)), name=f"_lvl_out_idx{start_idx}_{i}")
@@ -421,9 +421,9 @@ class RingMultiPriorityEncoder(Component):
         are at the beginning of the array.
     """
 
-    input: Signal
-    first: Signal
-    last: Signal
+    input: Value
+    first: Value
+    last: Value
     outputs: View[ArrayLayout]
 
     def __init__(self, input_width: int, outputs_count: int):
@@ -572,9 +572,9 @@ class StableSelectingNetwork(Component):
     """
 
     inputs: View[ArrayLayout]
-    valids: Signal
+    valids: Value
     outputs: View[ArrayLayout]
-    output_cnt: Signal
+    output_cnt: Value
 
     def __init__(self, n: int, shape: ShapeLike):
         self.n = n
