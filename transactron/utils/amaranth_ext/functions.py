@@ -221,16 +221,10 @@ def cyclic_mask(bits: int, start: ValueLike, end: ValueLike):
     start = Value.cast(start).as_unsigned()
     end = Value.cast(end).as_unsigned()
 
-    # start <= end
-    length = (end - start + 1).as_unsigned()
-    mask_se = ((1 << length) - 1) << start
+    ge_start = (C(~0, bits) << start)[:bits]
+    gt_end = (C(~1, bits) << end)[:bits]
 
-    # start > end
-    left = (1 << (end + 1)) - 1
-    right = (1 << ((bits - start).as_unsigned())) - 1
-    mask_es = left | (right << start)
-
-    return Mux(start <= end, mask_se, mask_es)[:bits]
+    return ge_start ^ gt_end ^ (start > end).replicate(bits)
 
 
 def shape_of(value: ValueLike) -> Shape | ShapeCastable:
