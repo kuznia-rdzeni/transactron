@@ -19,7 +19,7 @@ class BddManager:
     BDDs from different managers can't be combined.
     """
 
-    def __init__(self, *, backend: Literal["python", "cudd"] | None = None):
+    def __init__(self, *, backend: Literal["python", "cudd"] | None = None, dynamic_reordering: bool = False):
         """
         Parameters
         ----------
@@ -27,6 +27,11 @@ class BddManager:
             The `dd` backend used. By default, CUDD is used if available.
             The backends can reorder variables differently, so circuits
             generated from the BDDs can depend on the backend.
+        dynamic_reordering : bool
+            If set, variables are reordered automatically when the BDDs grow
+            large, which avoids blowups caused by bad variable orders.
+            Only the "cudd" backend supports it: dynamic reordering in the
+            "python" backend is nondeterministic, so it is not enabled there.
         """
         if backend is None:
             backend = "cudd" if importlib.util.find_spec("dd.cudd") is not None else "python"
@@ -34,7 +39,7 @@ class BddManager:
             self._bdd: Any = importlib.import_module("dd.cudd").BDD()
         else:
             self._bdd = autoref.BDD()
-        self._bdd.configure(reordering=False)
+        self._bdd.configure(reordering=dynamic_reordering and backend == "cudd")
         self._var_keys: dict[Any, str] = {}
         self._values: dict[str, Value] = {}
         self._var_order: dict[str, int] = {}

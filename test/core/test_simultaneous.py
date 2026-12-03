@@ -1,11 +1,14 @@
 import pytest
+from collections.abc import Sequence
 from itertools import product
+from typing import Literal
 from amaranth import *
 from amaranth.sim import *
 from transactron.testing.method_mock import MethodMock, def_method_mock
 from transactron.testing.testbenchio import TestbenchIO
 
-from transactron.utils import ModuleConnector
+import transactron.core.manager
+from transactron.utils import Bdd, BddNetwork, ModuleConnector
 
 from transactron.testing import SimpleTestCircuit, TestCaseWithSimulator, TestbenchContext
 
@@ -248,40 +251,118 @@ class TestConditionalConnect(TestCaseWithSimulator):
 
 
 # (transaction, transaction, first call conditional, second call conditional)
-SimultaneityEdge = tuple[int, int, bool, bool]
+type SimultaneityEdge = tuple[int, int, bool, bool]
+type Structure = Literal["independent", "elif", "switch", "nested"]
+
+MULTI_EDGES: list[SimultaneityEdge] = [(0, 1, True, True), (0, 1, True, False), (1, 2, True, True), (2, 0, False, True)]
 
 
 class SimultaneityGraphTestCircuit(Elaboratable):
-    """Transactions connected by pairs of simultaneous methods, one called by each transaction."""
+    """Transactions connected by pairs of simultaneous methods, one called by each transaction.
 
-    def __init__(self, transactions: int, edges: list[SimultaneityEdge]):
+    The conditional calls of a transaction are guarded by their own conditions
+    (structure "independent"), form an `If`/`Elif` chain ("elif") or the cases
+    of a priority `Switch` ("switch"), so that at most one is active, or are
+    nested in each other ("nested"). With `via_method`, the conditional calls
+    are made by a method called by the transaction.
+    """
+
+    def __init__(
+        self,
+        transactions: int,
+        edges: list[SimultaneityEdge],
+        structure: Structure = "independent",
+        via_method: bool = False,
+    ):
         self.transactions = transactions
         self.edges = edges
+        self.structure = structure
+        self.via_method = via_method
         self.ready = Signal(transactions)
         self.conds = Signal(sum(cond1 + cond2 for _, _, cond1, cond2 in edges))
         self.runs = Signal(transactions)
         self.call_runs = Signal(2 * len(edges))
 
+    def call_conditions(self, cond_values: Sequence[int]) -> list[int]:
+        """Which calls are active (in the order of `call_runs`) for the given values of `conds`."""
+        values = iter(cond_values)
+        conds = [next(values) if conditional else None for _, _, *ends in self.edges for conditional in ends]
+        trs = [tr for tr1, tr2, _, _ in self.edges for tr in (tr1, tr2)]
+        result = [1 if cond is None else 0 for cond in conds]
+        for i in range(self.transactions):
+            guard = 1
+            for k, (tr, cond) in enumerate(zip(trs, conds)):
+                if tr != i or cond is None:
+                    continue
+                match self.structure:
+                    case "independent":
+                        result[k] = cond
+                    case "elif" | "switch":
+                        result[k] = guard & cond
+                        guard &= 1 - cond
+                    case "nested":
+                        guard &= cond
+                        result[k] = guard
+        return result
+
     def elaborate(self, platform):
         m = TModule()
 
         conds = iter(self.conds)
-        calls = [list[tuple[Method, Value]]() for _ in range(self.transactions)]
+        calls = [list[tuple[Method, Value | None]]() for _ in range(self.transactions)]
         methods = []
         for tr1, tr2, cond1, cond2 in self.edges:
             method1, method2 = Method(), Method()
             empty_method(m, method1)
             empty_method(m, method2)
             method1.simultaneous(method2)
-            calls[tr1].append((method1, next(conds) if cond1 else C(1)))
-            calls[tr2].append((method2, next(conds) if cond2 else C(1)))
+            calls[tr1].append((method1, next(conds) if cond1 else None))
+            calls[tr2].append((method2, next(conds) if cond2 else None))
             methods += [method1, method2]
+
+        def call_nested(conditional: list[tuple[Method, Value]]):
+            if conditional:
+                (method, cond), *rest = conditional
+                with m.If(cond):
+                    method(m)
+                    call_nested(rest)
+
+        def call_conditional(conditional: list[tuple[Method, Value]]):
+            match self.structure:
+                case "independent":
+                    for method, cond in conditional:
+                        method(m, enable_call=cond)
+                case "elif":
+                    for k, (method, cond) in enumerate(conditional):
+                        with m.If(cond) if k == 0 else m.Elif(cond):
+                            method(m)
+                case "switch":
+                    with m.Switch(Cat(cond for _, cond in conditional)):
+                        for k, (method, _) in enumerate(conditional):
+                            # the first matching case is taken
+                            with m.Case("-" * (len(conditional) - k - 1) + "1" + "-" * k):
+                                method(m)
+                case "nested":
+                    call_nested(conditional)
 
         transactions = []
         for i in range(self.transactions):
+            conditional = [(method, cond) for method, cond in calls[i] if cond is not None]
+            wrapper = Method(name=f"W{i}") if self.via_method else None
+            if wrapper is not None:
+
+                @def_method(m, wrapper)
+                def _():
+                    call_conditional(conditional)
+
             with Transaction(name=f"T{i}").body(m, ready=self.ready[i]) as transaction:
                 for method, cond in calls[i]:
-                    method(m, enable_call=cond)
+                    if cond is None:
+                        method(m)
+                if wrapper is not None:
+                    wrapper(m)
+                else:
+                    call_conditional(conditional)
             transactions.append(transaction)
 
         m.d.comb += self.runs.eq(Cat(transaction.run for transaction in transactions))
@@ -296,9 +377,7 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
         [
             pytest.param(4, [(0, 1, True, False), (1, 2, True, True), (2, 3, False, True)], id="path"),
             pytest.param(4, [(0, 1, False, True), (0, 2, False, True), (0, 3, True, True)], id="star"),
-            pytest.param(
-                3, [(0, 1, True, True), (0, 1, True, False), (1, 2, True, True), (2, 0, False, True)], id="multi"
-            ),
+            pytest.param(3, MULTI_EDGES, id="multi"),
             pytest.param(
                 4,
                 [
@@ -326,8 +405,16 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
             ),
         ],
     )
-    def test_simultaneity_graph(self, transactions: int, edges: list[SimultaneityEdge]):
-        dut = SimultaneityGraphTestCircuit(transactions, edges)
+    @pytest.mark.parametrize("structure", ["independent", "elif", "switch", "nested"])
+    @pytest.mark.parametrize("via_method", [False, True])
+    def test_simultaneity_graph(
+        self,
+        transactions: int,
+        edges: list[SimultaneityEdge],
+        structure: Structure,
+        via_method: bool,
+    ):
+        dut = SimultaneityGraphTestCircuit(transactions, edges, structure, via_method)
 
         def valid(activations: tuple[int, ...], conds: list[int]) -> bool:
             return all(
@@ -338,8 +425,7 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
         async def process(sim: TestbenchContext):
             for cond_values in product([0, 1], repeat=len(dut.conds)):
                 sim.set(dut.conds, sum(cond << i for i, cond in enumerate(cond_values)))
-                values = iter(cond_values)
-                conds = [next(values) if conditional else 1 for _, _, *ends in edges for conditional in ends]
+                conds = dut.call_conditions(cond_values)
 
                 # the greatest solution is the union of all solutions
                 activations = [0] * transactions
@@ -359,6 +445,25 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
 
         with self.run_simulation(dut) as sim:
             sim.add_testbench(process)
+
+
+class TestExclusiveCallsSimplify:
+    def activations_size(self, monkeypatch: pytest.MonkeyPatch, structure: Structure) -> int:
+        sizes = []
+
+        def network(**functions: Bdd) -> BddNetwork:
+            sizes.append(sum(f.size for f in functions.values()))
+            return BddNetwork(**functions)
+
+        monkeypatch.setattr(transactron.core.manager, "BddNetwork", network)
+        Fragment.get(TransactronContextElaboratable(SimultaneityGraphTestCircuit(3, MULTI_EDGES, structure)), None)
+        (size,) = sizes
+        return size
+
+    def test_exclusive_calls_simplify(self, monkeypatch: pytest.MonkeyPatch):
+        # the activations are the same functions of the call enables, but exclusivity of the enables
+        # is known for "elif" and allows to simplify them
+        assert self.activations_size(monkeypatch, "elif") < self.activations_size(monkeypatch, "independent")
 
 
 class HelperConnect(Elaboratable):

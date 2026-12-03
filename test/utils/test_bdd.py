@@ -179,6 +179,17 @@ class TestBdd:
         mgr.reorder()
         assert f.size <= 3 * 8 + 1
 
+    @pytest.mark.skipif(not cudd_available(), reason="dd.cudd not available")
+    def test_dynamic_reordering(self):
+        mgr = BddManager(backend="cudd", dynamic_reordering=True)
+        xs = [mgr.var(Signal(name=f"x{i}")) for i in range(20)]
+        ys = [mgr.var(Signal(name=f"y{i}")) for i in range(20)]
+        f = mgr.true
+        for x, y in zip(xs, ys):
+            f &= ~(x ^ y)
+        # over 2 million nodes with all x before all y
+        assert f.size < 1000
+
     @backends
     @pytest.mark.parametrize("nvars", range(3))
     def test_reorder_few_vars(self, backend: Literal["python", "cudd"], nvars: int):
