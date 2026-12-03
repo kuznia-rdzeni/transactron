@@ -839,12 +839,11 @@ they will be started concurrently.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>manager</strong><span class="classifier">TransactionManager</span></dt><dd><p>TransactionManager which uses this instance of scheduler for
-arbitrating which agent should get a grant signal.</p>
+<dt><strong>method_map</strong><span class="classifier">MethodMap</span></dt><dd><p>Information about which transactions use which methods.</p>
 </dd>
 <dt><strong>gr</strong><span class="classifier">TransactionGraph</span></dt><dd><p>Graph of conflicts between transactions, where vertices are transactions and edges are conflicts.</p>
 </dd>
-<dt><strong>cc</strong><span class="classifier">Set[Transaction]</span></dt><dd><p>Connected components of the graph <cite>gr</cite> for which scheduler
+<dt><strong>cc</strong><span class="classifier">TransactionGraphCC</span></dt><dd><p>Connected components of the graph <cite>gr</cite> for which scheduler
 should be generated.</p>
 </dd>
 <dt><strong>porder</strong><span class="classifier">PriorityOrder</span></dt><dd><p>Linear ordering of transactions which is consistent with priority constraints.</p>
@@ -865,12 +864,11 @@ purposes.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl class="simple">
-<dt><strong>manager</strong><span class="classifier">TransactionManager</span></dt><dd><p>TransactionManager which uses this instance of scheduler for
-arbitrating which agent should get grant signal.</p>
+<dt><strong>method_map</strong><span class="classifier">MethodMap</span></dt><dd><p>Information about which transactions use which methods.</p>
 </dd>
 <dt><strong>gr</strong><span class="classifier">TransactionGraph</span></dt><dd><p>Graph of conflicts between transactions, where vertices are transactions and edges are conflicts.</p>
 </dd>
-<dt><strong>cc</strong><span class="classifier">Set[Transaction]</span></dt><dd><p>Connected components of the graph <cite>gr</cite> for which scheduler
+<dt><strong>cc</strong><span class="classifier">TransactionGraphCC</span></dt><dd><p>Connected components of the graph <cite>gr</cite> for which scheduler
 should be generated.</p>
 </dd>
 <dt><strong>porder</strong><span class="classifier">PriorityOrder</span></dt><dd><p>Linear ordering of transactions which is consistent with priority constraints.</p>
@@ -1434,7 +1432,7 @@ but mutually exclusive, with this <cite>Transaction</cite> or <cite>Method</cite
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 14:21 2026-12-02.
+      <span class="lastupdated">Last updated on 22:06 2026-12-03.
       </span></p>
   </div>
 
