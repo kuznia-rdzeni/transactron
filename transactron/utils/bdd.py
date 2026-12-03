@@ -321,7 +321,7 @@ class BddNetwork(wiring.Component):
 
     if TYPE_CHECKING:
 
-        def __getattr__(self, name: str) -> Signal: ...
+        def __getattr__(self, name: str) -> Value: ...
 
     def __init__(self, **functions: Bdd):
         """
