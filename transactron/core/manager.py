@@ -429,13 +429,7 @@ class TransactionManager(Elaboratable):
         edge_ends: Iterable[SimultaneityEdgeEnds],
         groups: Iterable[frozenset[TBody]],
     ) -> dict[TBody, Bdd]:
-        """Computes the activations of transactions in merged groups, see `_group_activations`.
-
-        Arguments
-        ---------
-        edge_ends : Iterable[SimultaneityEdgeEnds]
-            Simultaneity constraints between elements run by transactions.
-        """
+        """Computes the activations of transactions in merged groups, see `_group_activations`."""
         edge_ends = list(edge_ends)
         side_conditions = {end: cls._side_condition(method_map, bdds, *end) for ends in edge_ends for end in ends}
         care = cls._enable_care_set(
