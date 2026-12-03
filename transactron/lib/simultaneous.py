@@ -82,4 +82,17 @@ def condition(m: TModule, *, nonblocking: bool = False, priority: bool = False):
         with branch():
             pass
 
+    # When the condition is placed under a control structure (e.g. `m.If`),
+    # the branches are not ready when the control structure is inactive.
+    # An empty bypass transaction prevents blocking the containing body then.
+    # It is defined in a separate module, so that its readiness is not guarded
+    # by the control structure.
+    if len(m.ctrl_path.path) > len(this.ctrl_path.path) + 1:
+        active = Signal()
+        m.d.av_comb += active.eq(1)
+        m.submodules += (bypass_m := TModule())
+        with (bypass := Transaction(name=f"{this.name}_cond_bypass")).body(bypass_m, ready=~active):
+            pass
+        transactions.append(bypass._body)
+
     this.simultaneous_alternatives(*transactions)
