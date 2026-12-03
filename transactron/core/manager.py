@@ -42,6 +42,7 @@ class CallInfo:
     call_path: tuple[CtrlPath, ...]
     arg: MethodStruct
     enable: Value
+    enable_signals: tuple[Value, ...]
     conditional: bool
 
 
@@ -104,7 +105,7 @@ class MethodMap:
             source: Body,
             ancestors: tuple[MBody, ...],
             call_path: tuple[CtrlPath, ...],
-            call_enable: Value,
+            call_enable: tuple[Value, ...],
             conditional: bool,
         ):
             for method_obj, calls in source.method_calls.items():
@@ -112,7 +113,7 @@ class MethodMap:
                 for call_ctrl_path, arg_rec, enable_sig in calls:
                     new_ancestors = (method, *ancestors)
                     new_call_path = (*call_path, call_ctrl_path)
-                    new_call_enable = call_enable & enable_sig
+                    new_call_enable = (*call_enable, enable_sig)
                     new_conditional = conditional or source.is_conditional(call_ctrl_path)
 
                     self.info_by_call[(transaction, method)].append(
@@ -120,7 +121,8 @@ class MethodMap:
                             ancestors=new_ancestors,
                             call_path=new_call_path,
                             arg=arg_rec,
-                            enable=new_call_enable,
+                            enable=Cat(new_call_enable).all(),
+                            enable_signals=new_call_enable,
                             conditional=new_conditional,
                         )
                     )
@@ -138,7 +140,7 @@ class MethodMap:
 
         for transaction in transactions:
             self.methods_by_transaction[TBody(transaction._body)] = []
-            rec(TBody(transaction._body), transaction._body, (), (), C(1), False)
+            rec(TBody(transaction._body), transaction._body, (), (), (), False)
 
         for transaction_or_method in self.methods_and_transactions:
             for method in transaction_or_method.method_calls.keys():
@@ -330,62 +332,65 @@ class TransactionManager(Elaboratable):
         return (args, runs)
 
     @staticmethod
-    def _side_condition(method_map: MethodMap, transaction: TBody, elem: Body) -> Value | None:
-        """Condition under which `elem` runs when `transaction` runs, or `None` if it always runs."""
+    def _side_condition(method_map: MethodMap, bdds: BddManager, transaction: TBody, elem: Body) -> Bdd:
+        """Condition under which `elem` runs when `transaction` runs."""
         if elem is transaction:
-            return None
+            return bdds.true
         calls = method_map.info_by_call[(transaction, MBody(elem))]
         assert calls
         if not all(call.conditional for call in calls):
-            return None
-        return Cat(call.enable for call in calls).any()
+            return bdds.true
+        condition = bdds.false
+        for call in calls:
+            call_condition = bdds.true
+            for enable in call.enable_signals:
+                call_condition &= bdds.var(enable)
+            condition |= call_condition
+        return condition
 
     @staticmethod
     def _group_activations(
         m: TModule,
+        bdds: BddManager,
         group: frozenset[TBody],
-        edges: Iterable[tuple[TBody, Value | None, TBody, Value | None]],
+        edges: Iterable[tuple[TBody, Bdd, TBody, Bdd]],
     ) -> dict[TBody, ValueLike]:
         """Computes which transactions in a merged group are activated.
 
         For every simultaneity edge between transactions `tr1` and `tr2`,
         whose ends run under conditions `cond1` and `cond2`, the activations
         must satisfy `(a1 & cond1) == (a2 & cond2)`. The greatest solution
-        is computed by fixpoint iteration.
+        is computed symbolically by fixpoint iteration on BDDs, and
+        a circuit computing it is generated.
         """
-        activations: dict[TBody, ValueLike] = {transaction: C(1) for transaction in group}
-        constraints = defaultdict[TBody, list[tuple[Value | None, TBody, Value | None]]](list)
+        constraints = defaultdict[TBody, list[tuple[Bdd, TBody, Bdd]]](list)
         for tr1, cond1, tr2, cond2 in edges:
             if tr1 in group and tr2 in group:
                 constraints[tr1].append((cond1, tr2, cond2))
                 constraints[tr2].append((cond2, tr1, cond1))
 
-        if all(cond is None and other_cond is None for cs in constraints.values() for cond, _, other_cond in cs):
-            return activations
-
-        def active(transaction: TBody, cond: Value | None) -> ValueLike:
-            return activations[transaction] if cond is None else activations[transaction] & cond
-
-        graph = networkx.Graph()
-        graph.add_nodes_from(group)
-        graph.add_edges_from((tr1, tr2) for tr1, cs in constraints.items() for _, tr2, _ in cs)
-        rounds = 0
-        for component in networkx.connected_components(graph):
-            subgraph = graph.subgraph(component)
-            rounds = max(rounds, networkx.diameter(subgraph) + 1 if networkx.is_tree(subgraph) else len(component))
-
-        for _ in range(rounds):
-            new_activations = dict[TBody, ValueLike]()
+        activations = dict.fromkeys(group, bdds.true)
+        while True:
+            new_activations = dict[TBody, Bdd]()
             for transaction in group:
-                new_activations[transaction] = sig = Signal(name=f"{transaction.name}_active")
-                terms = [
-                    active(other, other_cond) if cond is None else ~cond | active(other, other_cond)
-                    for cond, other, other_cond in constraints[transaction]
-                ]
-                m.d.comb += sig.eq(Cat(activations[transaction], *terms).all())
+                activation = activations[transaction]
+                for cond, other, other_cond in constraints[transaction]:
+                    activation &= ~cond | (activations[other] & other_cond)
+                new_activations[transaction] = activation
+            if new_activations == activations:
+                break
             activations = new_activations
 
-        return activations
+        if all(activation.is_true for activation in activations.values()):
+            return {transaction: C(1) for transaction in group}
+
+        ordered = sorted(group, key=lambda transaction: transaction.name)
+        bdds.reorder()
+        network = BddNetwork(
+            **{f"{transaction.name}_active_{i}": activations[transaction] for i, transaction in enumerate(ordered)}
+        )
+        m.submodules += network
+        return dict[TBody, ValueLike](zip(ordered, network.outputs.values()))
 
     def _simultaneous(self):
         method_map = MethodMap(self.transactions, self.methods)
@@ -434,7 +439,10 @@ class TransactionManager(Elaboratable):
                     simultaneous.add(frozenset({tr1, tr2}))
                     edge_ends.setdefault(frozenset({(tr1, elem), (tr2, sim_elem)}), ((tr1, elem), (tr2, sim_elem)))
 
-        side_conditions = {end: self._side_condition(method_map, *end) for ends in edge_ends.values() for end in ends}
+        bdds = BddManager()
+        side_conditions = {
+            end: self._side_condition(method_map, bdds, *end) for ends in edge_ends.values() for end in ends
+        }
         edges = [
             (end1[0], side_conditions[end1], end2[0], side_conditions[end2])
             for end1, end2 in edge_ends.values()
@@ -483,7 +491,7 @@ class TransactionManager(Elaboratable):
         with DependencyContext(DependencyManager()):
             for group in final_simultaneous:
                 name = "_".join([t.name for t in group])
-                activations = self._group_activations(m, group, edges)
+                activations = self._group_activations(m, bdds, group, edges)
                 with Transaction(name=name).body(m):
                     for transaction in group:
                         methods[transaction](m, enable_call=activations[transaction])
