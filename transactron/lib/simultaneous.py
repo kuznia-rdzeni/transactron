@@ -91,7 +91,7 @@ def condition(m: TModule, *, nonblocking: bool = False, priority: bool = False):
         active = Signal()
         m.d.av_comb += active.eq(1)
         m.submodules += (bypass_m := TModule())
-        with (bypass := Transaction(name=f"{this.name}_cond_bypass")).body(bypass_m, ready=~active):
+        with Transaction(name=f"{this.name}_cond_bypass").body(bypass_m, ready=~active) as bypass:
             pass
         transactions.append(bypass._body)
 
