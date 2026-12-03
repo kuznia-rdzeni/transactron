@@ -1,5 +1,6 @@
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterable, Sequence, Collection, Mapping
+import re
 import textwrap
 from dataclasses import dataclass
 from functools import cached_property
@@ -479,11 +480,11 @@ class TransactionManager(Elaboratable):
         # BDDs used in the computation are gone, so only the size of the activations is reduced
         bdds.reorder()
         ordered = sorted(activations, key=lambda transaction: transaction.name)
-        network = BddNetwork(
-            **{f"{transaction.name}_active_{i}": activations[transaction] for i, transaction in enumerate(ordered)}
-        )
+        # transaction names need not be valid attribute names
+        names = [re.sub(r"\W", "_", f"active{i}_{transaction.name}") for i, transaction in enumerate(ordered)]
+        network = BddNetwork(**{name: activations[transaction] for name, transaction in zip(names, ordered)})
         m.submodules.activations = network
-        return dict(zip(ordered, network.outputs.values()))
+        return {transaction: getattr(network, name) for name, transaction in zip(names, ordered)}
 
     def _simultaneous(self):
         method_map = MethodMap(self.transactions, self.methods)

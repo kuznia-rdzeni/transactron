@@ -1,11 +1,13 @@
 import importlib
 import importlib.util
-from typing import Any, Literal, final
+from typing import TYPE_CHECKING, Any, Literal, final
 
 from dd import autoref, bdd as dd_bdd
 
 from amaranth import *
 from amaranth.hdl._ast import Assign, SignalKey, Slice
+from amaranth.lib import wiring
+from amaranth.lib.wiring import Out
 from amaranth_types import ValueLike
 
 __all__ = ["Bdd", "BddManager", "BddNetwork"]
@@ -298,7 +300,7 @@ def _restrict(bdd: Any, f: Any, care: Any, memo: dict[tuple[Any, Any], Any]) -> 
     return result
 
 
-class BddNetwork(Elaboratable):
+class BddNetwork(wiring.Component):
     """Circuit computing BDDs.
 
     Each node shared between outputs or reused within them gets its own
@@ -310,9 +312,13 @@ class BddNetwork(Elaboratable):
 
     Attributes
     ----------
-    outputs : dict[str, Signal]
-        Signals computing the functions, named by their keyword arguments.
+    <name> : Signal, out
+        Output computing the function given as the keyword argument `name`.
     """
+
+    if TYPE_CHECKING:
+
+        def __getattr__(self, name: str) -> Signal: ...
 
     def __init__(self, **functions: Bdd):
         """
@@ -320,11 +326,13 @@ class BddNetwork(Elaboratable):
         ----------
         **functions : Bdd
             The functions to compute. All must come from one manager.
+            The names must be valid public attribute names which are not
+            used by `Component`, e.g. `signature` or `elaborate`.
         """
         managers = {id(f.manager): f.manager for f in functions.values()}
         if len(managers) > 1:
             raise ValueError("All outputs of a BddNetwork must come from one manager")
-        self.outputs = {name: Signal(name=name) for name in functions}
+        super().__init__({name: Out(1) for name in functions})
         self._assigns: list[Assign] = []
         if not managers:
             return
@@ -365,7 +373,7 @@ class BddNetwork(Elaboratable):
             return ~exprs[node] if f.negated else exprs[node]
 
         for name, f in functions.items():
-            self._assigns.append(self.outputs[name].eq(expr(f._f)))
+            self._assigns.append(getattr(self, name).eq(expr(f._f)))
 
         # `count` and `expr` are in reference cycles (recursive closures)
         uses.clear()

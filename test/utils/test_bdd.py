@@ -239,7 +239,7 @@ class TestBdd:
                 mgr = BddManager(backend=backend)
                 x, y = mgr.var(Signal()), mgr.var(Signal())
                 m.submodules.net = net = BddNetwork(out=x & y)
-                m.d.comb += Signal().eq(net.outputs["out"])
+                m.d.comb += Signal().eq(net.out)
                 return m
 
         circuit = Circuit()
@@ -270,7 +270,7 @@ class TestBddSimulation(TestCaseWithSimulator):
         functions.append((~variables[0], lambda a: not a[0]))
 
         net = BddNetwork(**{f"out{i}": f for i, (f, _) in enumerate(functions)})
-        outs = list(net.outputs.values())
+        outs = [getattr(net, f"out{i}") for i in range(len(functions))]
         m = Module()
         m.submodules.net = net
 
@@ -294,7 +294,7 @@ class TestBddSimulation(TestCaseWithSimulator):
             parity ^= mgr.var(s)
 
         net = BddNetwork(parity=parity)
-        out = net.outputs["parity"]
+        out = net.parity
         m = Module()
         m.submodules.net = net
 
