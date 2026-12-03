@@ -31,9 +31,7 @@ class BddManager:
             generated from the BDDs can depend on the backend.
         dynamic_reordering : bool
             If set, variables are reordered automatically when the BDDs grow
-            large, which avoids blowups caused by bad variable orders.
-            Only the "cudd" backend supports it: dynamic reordering in the
-            "python" backend is nondeterministic, so it is not enabled there.
+            large. Has no effect with the "python" backend.
         """
         if backend is None:
             backend = "cudd" if importlib.util.find_spec("dd.cudd") is not None else "python"
@@ -41,6 +39,8 @@ class BddManager:
             self._bdd: Any = importlib.import_module("dd.cudd").BDD()
         else:
             self._bdd = autoref.BDD()
+        # dynamic reordering in the "python" backend sifts variables in a hash-randomized order,
+        # so circuits generated from the BDDs would differ between runs
         self._bdd.configure(reordering=dynamic_reordering and backend == "cudd")
         self._var_keys: dict[Any, str] = {}
         self._values: dict[str, Value] = {}
@@ -83,9 +83,9 @@ class BddManager:
         return Bdd(self, self._bdd.var(self._var_keys[key]))
 
     def reorder(self):
-        """Reorders the variables to reduce the total size of the BDDs (sifting).
+        """Reorders the variables to reduce the total size of the BDDs.
 
-        Existing BDDs remain valid. Sifting is repeated while it reduces the size.
+        Existing BDDs remain valid.
         """
 
         def size() -> int:
@@ -95,6 +95,7 @@ class BddManager:
 
         if len(self._var_order) < 2:
             return
+        # sifting is repeated while it reduces the size
         while True:
             old_size = size()
             if isinstance(self._bdd, autoref.BDD):
@@ -303,12 +304,7 @@ def _restrict(bdd: Any, f: Any, care: Any, memo: dict[tuple[Any, Any], Any]) -> 
 class BddNetwork(wiring.Component):
     """Circuit computing BDDs.
 
-    Each node shared between outputs or reused within them gets its own
-    signal, so that the circuit size is linear in the size of the diagrams.
-
-    The circuit is built in the constructor and the BDDs are not kept.
-    Elaborated designs contain reference cycles, and `dd` complains when its
-    manager is collected in a cycle with live nodes.
+    The size of the circuit is linear in the size of the diagrams.
 
     Attributes
     ----------
@@ -333,6 +329,8 @@ class BddNetwork(wiring.Component):
         if len(managers) > 1:
             raise ValueError("All outputs of a BddNetwork must come from one manager")
         super().__init__({name: Out(1) for name in functions})
+        # The circuit is built here, so that the BDDs are not kept: elaborated designs contain
+        # reference cycles, and `dd` complains when its manager is collected in a cycle with live nodes.
         self._assigns: list[Assign] = []
         if not managers:
             return
@@ -355,6 +353,8 @@ class BddNetwork(wiring.Component):
         for f in functions.values():
             count(f._f)
 
+        # each node shared between outputs or reused within them gets its own signal,
+        # so that the circuit size is linear in the size of the diagrams
         exprs: dict[Any, Value] = {}
 
         def expr(f: Any) -> Value:

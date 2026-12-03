@@ -355,22 +355,18 @@ class TransactionManager(Elaboratable):
 
     @staticmethod
     def _enable_care_set(bdds: BddManager, calls: Iterable[CallInfo]) -> Bdd:
-        """Relations between call enable signals which follow from the control structure.
-
-        A call's enable signal is set exactly when the conditions on the call's
-        control path hold, except the `AvoidedIf` conditions guarding
-        transaction and method bodies (see `av_comb` in `TModule`). As
-        `AvoidedIf` has no alternatives, the enables of calls on exclusive
-        control paths (in different branches of an `If`/`Elif`/`Else` chain,
-        different `Case`s of a `Switch` or different `State`s of an `FSM`)
-        are never set together. Also, an enable implies the enables of calls
-        whose control paths are prefixes of the call's control path.
-        """
+        """Relations between enable signals of the calls which hold because of the control structure."""
         enables = dict[Bdd, CtrlPath]()
         for call in calls:
             for enable, ctrl_path in zip(call.enable_signals, call.call_path):
                 enables[bdds.var(enable)] = ctrl_path
 
+        # A call's enable signal is set exactly when the conditions on the call's control path hold,
+        # except the `AvoidedIf` conditions guarding transaction and method bodies (see `av_comb` in `TModule`).
+        # As `AvoidedIf` has no alternatives, the enables of calls on exclusive control paths (in different
+        # branches of an `If`/`Elif`/`Else` chain, different `Case`s of a `Switch` or different `State`s of
+        # an `FSM`) are never set together. Also, an enable implies the enables of calls whose control paths
+        # are prefixes of the call's control path.
         care = bdds.true
         for (var1, path1), (var2, path2) in combinations(enables.items(), 2):
             if path1.exclusive_with(path2):
@@ -392,9 +388,9 @@ class TransactionManager(Elaboratable):
         For every simultaneity edge between transactions `tr1` and `tr2`,
         whose ends run under conditions `cond1` and `cond2`, the activations
         must satisfy `(a1 & cond1) == (a2 & cond2)`. The greatest solution
-        is computed symbolically by fixpoint iteration on BDDs. It is then
-        simplified using the care set `care`, which holds for all values
-        the conditions can take, so it is exact only where `care` holds.
+        is computed. It is simplified using the care set `care`, which holds
+        for all values the conditions can take, so it is exact only where
+        `care` holds.
         """
         constraints = defaultdict[TBody, list[tuple[Bdd, TBody, Bdd]]](list)
         for tr1, cond1, tr2, cond2 in edges:
@@ -402,6 +398,7 @@ class TransactionManager(Elaboratable):
                 constraints[tr1].append((cond1, tr2, cond2))
                 constraints[tr2].append((cond2, tr1, cond1))
 
+        # fixpoint iteration, starting from all transactions activated
         activations = dict.fromkeys(group, care.manager.true)
         while True:
             new_activations = dict[TBody, Bdd]()
