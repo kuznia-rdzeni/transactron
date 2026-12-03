@@ -248,10 +248,7 @@ class Bdd:
             The care set.
         """
         manager = self.manager
-        care_f = manager._wrap(care)
-        if isinstance(manager._bdd, autoref.BDD):
-            return Bdd(manager, _restrict(manager._bdd, self._f, care_f, {}))
-        return Bdd(manager, importlib.import_module("dd.cudd").restrict(self._f, care_f))
+        return Bdd(manager, _restrict(manager._bdd, self._f, manager._wrap(care), {}))
 
 
 def _cofactors(f: Any, var: str) -> tuple[Any, Any]:
@@ -273,7 +270,7 @@ def _top_var(f: Any, care: Any) -> str:
 
 
 def _restrict(bdd: Any, f: Any, care: Any, memo: dict[tuple[Any, Any], Any]) -> Any:
-    """Coudert-Madre restrict for the "python" backend, which doesn't have one."""
+    """Coudert-Madre restrict with sibling substitution; smaller results than `dd.cudd.restrict`."""
     if care == bdd.false:
         return bdd.false
     if care == bdd.true:
