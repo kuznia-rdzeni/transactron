@@ -1,5 +1,6 @@
 import pytest
 from collections.abc import Sequence
+from contextlib import ExitStack
 from itertools import product
 from typing import Literal
 from amaranth import *
@@ -254,7 +255,34 @@ class TestConditionalConnect(TestCaseWithSimulator):
 type SimultaneityEdge = tuple[int, int, bool, bool]
 type Structure = Literal["independent", "elif", "switch", "nested"]
 
-MULTI_EDGES: list[SimultaneityEdge] = [(0, 1, True, True), (0, 1, True, False), (1, 2, True, True), (2, 0, False, True)]
+GRAPHS: dict[str, tuple[int, list[SimultaneityEdge]]] = {
+    "path": (4, [(0, 1, True, False), (1, 2, True, True), (2, 3, False, True)]),
+    "star": (4, [(0, 1, False, True), (0, 2, False, True), (0, 3, True, True)]),
+    "multi": (3, [(0, 1, True, True), (0, 1, True, False), (1, 2, True, True), (2, 0, False, True)]),
+    "complete": (
+        4,
+        [
+            (0, 1, True, False),
+            (0, 2, False, True),
+            (0, 3, True, False),
+            (1, 2, False, True),
+            (1, 3, True, False),
+            (2, 3, False, True),
+        ],
+    ),
+    # a deactivation of T0 by T5 reaches T4 the long way around the cycle
+    "cycle": (
+        6,
+        [
+            (0, 5, False, True),
+            (0, 1, False, False),
+            (1, 2, False, False),
+            (2, 3, False, False),
+            (3, 4, False, False),
+            (4, 0, True, False),
+        ],
+    ),
+}
 
 
 class SimultaneityGraphTestCircuit(Elaboratable):
@@ -288,21 +316,21 @@ class SimultaneityGraphTestCircuit(Elaboratable):
         values = iter(cond_values)
         conds = [next(values) if conditional else None for _, _, *ends in self.edges for conditional in ends]
         trs = [tr for tr1, tr2, _, _ in self.edges for tr in (tr1, tr2)]
-        result = [1 if cond is None else 0 for cond in conds]
-        for i in range(self.transactions):
-            guard = 1
-            for k, (tr, cond) in enumerate(zip(trs, conds)):
-                if tr != i or cond is None:
-                    continue
-                match self.structure:
-                    case "independent":
-                        result[k] = cond
-                    case "elif" | "switch":
-                        result[k] = guard & cond
-                        guard &= 1 - cond
-                    case "nested":
-                        guard &= cond
-                        result[k] = guard
+        # conditions of the previous conditional calls of each transaction
+        guards = [1] * self.transactions
+        result = []
+        for tr, cond in zip(trs, conds):
+            match cond, self.structure:
+                case None, _:
+                    result.append(1)
+                case _, "independent":
+                    result.append(cond)
+                case _, "elif" | "switch":
+                    result.append(guards[tr] & cond)
+                    guards[tr] &= 1 - cond
+                case _, "nested":
+                    guards[tr] &= cond
+                    result.append(guards[tr])
         return result
 
     def elaborate(self, platform):
@@ -320,13 +348,6 @@ class SimultaneityGraphTestCircuit(Elaboratable):
             calls[tr2].append((method2, next(conds) if cond2 else None))
             methods += [method1, method2]
 
-        def call_nested(conditional: list[tuple[Method, Value]]):
-            if conditional:
-                (method, cond), *rest = conditional
-                with m.If(cond):
-                    method(m)
-                    call_nested(rest)
-
         def call_conditional(conditional: list[tuple[Method, Value]]):
             match self.structure:
                 case "independent":
@@ -343,7 +364,10 @@ class SimultaneityGraphTestCircuit(Elaboratable):
                             with m.Case("-" * (len(conditional) - k - 1) + "1" + "-" * k):
                                 method(m)
                 case "nested":
-                    call_nested(conditional)
+                    with ExitStack() as stack:
+                        for method, cond in conditional:
+                            stack.enter_context(m.If(cond))
+                            method(m)
 
         transactions = []
         for i in range(self.transactions):
@@ -372,48 +396,15 @@ class SimultaneityGraphTestCircuit(Elaboratable):
 
 
 class TestSimultaneityGraph(TestCaseWithSimulator):
+    # the structure matters only for graphs with transactions with multiple conditional calls
     @pytest.mark.parametrize(
-        "transactions, edges",
-        [
-            pytest.param(4, [(0, 1, True, False), (1, 2, True, True), (2, 3, False, True)], id="path"),
-            pytest.param(4, [(0, 1, False, True), (0, 2, False, True), (0, 3, True, True)], id="star"),
-            pytest.param(3, MULTI_EDGES, id="multi"),
-            pytest.param(
-                4,
-                [
-                    (0, 1, True, False),
-                    (0, 2, False, True),
-                    (0, 3, True, False),
-                    (1, 2, False, True),
-                    (1, 3, True, False),
-                    (2, 3, False, True),
-                ],
-                id="complete",
-            ),
-            # a deactivation of T0 by T5 reaches T4 the long way around the cycle
-            pytest.param(
-                6,
-                [
-                    (0, 5, False, True),
-                    (0, 1, False, False),
-                    (1, 2, False, False),
-                    (2, 3, False, False),
-                    (3, 4, False, False),
-                    (4, 0, True, False),
-                ],
-                id="cycle",
-            ),
-        ],
+        "graph, structure",
+        [(graph, "independent") for graph in GRAPHS]
+        + [(graph, structure) for graph in ["multi", "complete"] for structure in ["elif", "switch", "nested"]],
     )
-    @pytest.mark.parametrize("structure", ["independent", "elif", "switch", "nested"])
     @pytest.mark.parametrize("via_method", [False, True])
-    def test_simultaneity_graph(
-        self,
-        transactions: int,
-        edges: list[SimultaneityEdge],
-        structure: Structure,
-        via_method: bool,
-    ):
+    def test_simultaneity_graph(self, graph: str, structure: Structure, via_method: bool):
+        transactions, edges = GRAPHS[graph]
         dut = SimultaneityGraphTestCircuit(transactions, edges, structure, via_method)
 
         def valid(activations: tuple[int, ...], conds: list[int]) -> bool:
@@ -448,7 +439,7 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
 
 
 class TestExclusiveCallsSimplify:
-    def activations_size(self, monkeypatch: pytest.MonkeyPatch, structure: Structure) -> int:
+    def test_exclusive_calls_simplify(self, monkeypatch: pytest.MonkeyPatch):
         sizes = []
 
         def network(**functions: Bdd) -> BddNetwork:
@@ -456,14 +447,15 @@ class TestExclusiveCallsSimplify:
             return BddNetwork(**functions)
 
         monkeypatch.setattr(transactron.core.manager, "BddNetwork", network)
-        Fragment.get(TransactronContextElaboratable(SimultaneityGraphTestCircuit(3, MULTI_EDGES, structure)), None)
-        (size,) = sizes
-        return size
+        for structure in ("elif", "independent"):
+            Fragment.get(
+                TransactronContextElaboratable(SimultaneityGraphTestCircuit(*GRAPHS["multi"], structure)), None
+            )
 
-    def test_exclusive_calls_simplify(self, monkeypatch: pytest.MonkeyPatch):
         # the activations are the same functions of the call enables, but exclusivity of the enables
         # is known for "elif" and allows to simplify them
-        assert self.activations_size(monkeypatch, "elif") < self.activations_size(monkeypatch, "independent")
+        elif_size, independent_size = sizes
+        assert elif_size < independent_size
 
 
 class HelperConnect(Elaboratable):

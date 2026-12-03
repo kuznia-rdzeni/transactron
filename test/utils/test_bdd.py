@@ -67,6 +67,20 @@ def random_formula(
             return f ^ g, lambda a: ff(a) != fg(a)
 
 
+def flip(a: Assignment, j: int, v: bool) -> Assignment:
+    return a[:j] + (v,) + a[j + 1 :]
+
+
+def pairs_equal(mgr: BddManager, n: int) -> Bdd:
+    """Equality of `n` pairs of variables, with all first variables of pairs created first."""
+    xs = [mgr.var(Signal(name=f"x{i}")) for i in range(n)]
+    ys = [mgr.var(Signal(name=f"y{i}")) for i in range(n)]
+    f = mgr.true
+    for x, y in zip(xs, ys):
+        f &= ~(x ^ y)
+    return f
+
+
 def assignments(n: int):
     return list(itertools.product([False, True], repeat=n))
 
@@ -89,17 +103,14 @@ class TestBdd:
         assert f.is_true == all(ff(a) for a in assignments(5))
 
         i = rng.randrange(5)
-        flip = lambda a, v: a[:i] + (v,) + a[i + 1 :]  # noqa: E731
         assert truth_table(f.exists(variables[i]), variables) == [
-            ff(flip(a, False)) or ff(flip(a, True)) for a in assignments(5)
+            ff(flip(a, i, False)) or ff(flip(a, i, True)) for a in assignments(5)
         ]
         assert truth_table(f.forall(variables[i]), variables) == [
-            ff(flip(a, False)) and ff(flip(a, True)) for a in assignments(5)
+            ff(flip(a, i, False)) and ff(flip(a, i, True)) for a in assignments(5)
         ]
 
-        support = [
-            j for j in range(5) if any(ff(flip_j(a, j, False)) != ff(flip_j(a, j, True)) for a in assignments(5))
-        ]
+        support = [j for j in range(5) if any(ff(flip(a, j, False)) != ff(flip(a, j, True)) for a in assignments(5))]
         assert f.support == [variables[j] for j in support]
 
         picked = f.pick()
@@ -169,11 +180,7 @@ class TestBdd:
     @backends
     def test_reorder_reduces(self, backend: Literal["python", "cudd"]):
         mgr = BddManager(backend=backend)
-        xs = [mgr.var(Signal(name=f"x{i}")) for i in range(8)]
-        ys = [mgr.var(Signal(name=f"y{i}")) for i in range(8)]
-        f = mgr.true
-        for x, y in zip(xs, ys):
-            f &= ~(x ^ y)
+        f = pairs_equal(mgr, 8)
         # exponential with all x before all y, linear with pairs interleaved
         assert f.size > 256
         mgr.reorder()
@@ -181,12 +188,7 @@ class TestBdd:
 
     @pytest.mark.skipif(not cudd_available(), reason="dd.cudd not available")
     def test_dynamic_reordering(self):
-        mgr = BddManager(backend="cudd", dynamic_reordering=True)
-        xs = [mgr.var(Signal(name=f"x{i}")) for i in range(20)]
-        ys = [mgr.var(Signal(name=f"y{i}")) for i in range(20)]
-        f = mgr.true
-        for x, y in zip(xs, ys):
-            f &= ~(x ^ y)
+        f = pairs_equal(BddManager(backend="cudd", dynamic_reordering=True), 20)
         # over 2 million nodes with all x before all y
         assert f.size < 1000
 
@@ -252,10 +254,6 @@ class TestBdd:
         finally:
             sys.unraisablehook = hook
         assert not unraisable
-
-
-def flip_j(a: Assignment, j: int, v: bool) -> Assignment:
-    return a[:j] + (v,) + a[j + 1 :]
 
 
 class TestBddSimulation(TestCaseWithSimulator):
