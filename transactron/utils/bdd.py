@@ -1,6 +1,6 @@
 import importlib
 import importlib.util
-from typing import TYPE_CHECKING, Any, Literal, final
+from typing import TYPE_CHECKING, Literal, final
 
 from dd import autoref, bdd as dd_bdd
 
@@ -35,14 +35,17 @@ class BddManager:
         """
         if backend is None:
             backend = "cudd" if importlib.util.find_spec("dd.cudd") is not None else "python"
+        self._backend = backend
         if backend == "cudd":
-            self._bdd: Any = importlib.import_module("dd.cudd").BDD()
+            # `dd.cudd` is untyped, and its objects are typed as their `dd.autoref` counterparts.
+            # This is a lie, but both backends implement the interface specified in `dd._abc`.
+            self._bdd: autoref.BDD = importlib.import_module("dd.cudd").BDD()
         else:
             self._bdd = autoref.BDD()
         # dynamic reordering in the "python" backend sifts variables in a hash-randomized order,
         # so circuits generated from the BDDs would differ between runs
         self._bdd.configure(reordering=dynamic_reordering and backend == "cudd")
-        self._var_keys: dict[Any, str] = {}
+        self._var_keys: dict[tuple[str, SignalKey, int] | tuple[str, int], str] = {}
         self._values: dict[str, Value] = {}
         self._var_order: dict[str, int] = {}
 
@@ -89,7 +92,7 @@ class BddManager:
         """
 
         def size() -> int:
-            if isinstance(self._bdd, autoref.BDD):
+            if self._backend == "python":
                 self._bdd.collect_garbage()
             return len(self._bdd)
 
@@ -98,7 +101,7 @@ class BddManager:
         # sifting is repeated while it reduces the size
         while True:
             old_size = size()
-            if isinstance(self._bdd, autoref.BDD):
+            if self._backend == "python":
                 # `dd`'s `reorder` sifts variables in a hash-randomized order, so results
                 # would differ between runs; sift them in creation order instead.
                 table = self._bdd._bdd
@@ -110,7 +113,7 @@ class BddManager:
             if size() >= old_size:
                 break
 
-    def _wrap(self, other: "Bdd | bool") -> Any:
+    def _wrap(self, other: "Bdd | bool") -> autoref.Function:
         if isinstance(other, bool):
             return self._bdd.true if other else self._bdd.false
         if not isinstance(other, Bdd):
@@ -139,7 +142,7 @@ class Bdd:
 
     manager: BddManager
 
-    def __init__(self, manager: BddManager, f: Any):
+    def __init__(self, manager: BddManager, f: autoref.Function):
         self.manager = manager
         self._f = f
 
@@ -251,25 +254,32 @@ class Bdd:
         return Bdd(manager, _restrict(manager._bdd, self._f, manager._wrap(care), {}))
 
 
-def _cofactors(f: Any, var: str) -> tuple[Any, Any]:
+def _cofactors(f: autoref.Function, var: str) -> tuple[autoref.Function, autoref.Function]:
     """Cofactors of `f` w.r.t. `var`, which is not below the top variable of `f`."""
     if f.var != var:
         return f, f
     low, high = f.low, f.high
+    assert low is not None and high is not None
     if f.negated:
         return ~low, ~high
     return low, high
 
 
-def _top_var(f: Any, care: Any) -> str:
+def _top_var(f: autoref.Function, care: autoref.Function) -> str:
     if f.var is None:
+        assert care.var is not None
         return care.var
     if care.var is None or f.level <= care.level:
         return f.var
     return care.var
 
 
-def _restrict(bdd: Any, f: Any, care: Any, memo: dict[tuple[Any, Any], Any]) -> Any:
+def _restrict(
+    bdd: autoref.BDD,
+    f: autoref.Function,
+    care: autoref.Function,
+    memo: dict[tuple[autoref.Function, autoref.Function], autoref.Function],
+) -> autoref.Function:
     """Coudert-Madre restrict with sibling substitution; smaller results than `dd.cudd.restrict`."""
     if care == bdd.false:
         return bdd.false
@@ -333,15 +343,16 @@ class BddNetwork(wiring.Component):
             return
         manager = next(iter(managers.values()))
 
-        def regular(f: Any) -> Any:
+        def regular(f: autoref.Function) -> autoref.Function:
             return ~f if f.negated else f
 
-        uses: dict[Any, int] = {}
+        uses: dict[autoref.Function, int] = {}
 
-        def count(f: Any):
+        def count(f: autoref.Function):
             f = regular(f)
             if f.var is None:
                 return
+            assert f.low is not None and f.high is not None
             uses[f] = uses.get(f, 0) + 1
             if uses[f] == 1:
                 count(f.low)
@@ -352,15 +363,16 @@ class BddNetwork(wiring.Component):
 
         # each node shared between outputs or reused within them gets its own signal,
         # so that the circuit size is linear in the size of the diagrams
-        exprs: dict[Any, Value] = {}
+        exprs: dict[autoref.Function, Value] = {}
 
-        def expr(f: Any) -> Value:
+        def expr(f: autoref.Function) -> Value:
             if f == manager._bdd.true:
                 return C(1)
             if f == manager._bdd.false:
                 return C(0)
             node = regular(f)
             if node not in exprs:
+                assert node.var is not None and node.low is not None and node.high is not None
                 node_expr = Mux(manager._values[node.var], expr(node.high), expr(node.low))
                 if uses[node] > 1:
                     sig = Signal(name=f"node{len(exprs)}")
