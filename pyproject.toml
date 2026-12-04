@@ -62,6 +62,7 @@ dev = [
 [project.scripts]
 transactron-prof = "transactron.cmd.tprof:main"
 transactron-evlog = "transactron.cmd.evlog:main"
+transactron-graph = "transactron.cmd.graph:main"
 
 [tool.setuptools_scm]
 
