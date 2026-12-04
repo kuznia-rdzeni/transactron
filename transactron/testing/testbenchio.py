@@ -15,8 +15,8 @@ __all__ = ["CallTrigger", "TestbenchIO"]
 class CallTrigger:
     """A trigger which allows to call multiple methods and sample signals.
 
-    The `call()` and `call_try()` methods on a `TestbenchIO` always wait at least one clock cycle. It follows
-    that these methods can't be used to perform calls to multiple methods in a single clock cycle. Usually
+    The `call()`, `call_try()` and `call_must()` methods on a `TestbenchIO` always wait at least one clock cycle.
+    It follows that these methods can't be used to perform calls to multiple methods in a single clock cycle. Usually
     this is not a problem, as different methods can be called from different simulation processes. But in cases
     when more control over the time when different calls happen is needed, this trigger class allows to call
     many methods in a single clock cycle.
@@ -207,6 +207,12 @@ class TestbenchIO(Elaboratable):
 
     async def call_try(self, sim: SimulatorContext, data={}, /, **kwdata) -> MethodData | None:
         return (await CallTrigger(sim).call(self, data, **kwdata))[0]
+
+    async def call_must(self, sim: SimulatorContext, data={}, /, **kwdata) -> MethodData:
+        ret = await self.call_try(sim, data, **kwdata)
+        if ret is None:
+            raise AssertionError(f"Call to method '{self.adapter.iface.name}' did not succeed")
+        return ret
 
     async def call(self, sim: SimulatorContext, data={}, /, **kwdata) -> MethodData:
         return (await CallTrigger(sim).call(self, data, **kwdata).until_done())[0]

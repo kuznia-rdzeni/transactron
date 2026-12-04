@@ -2,6 +2,7 @@
 # Copyright (C) 2019-2024 Amaranth HDL contributors
 
 from amaranth import *
+from amaranth.lib.wiring import Component, In, Out
 from transactron.utils.amaranth_ext.functions import count_trailing_zeros
 
 
@@ -15,7 +16,7 @@ __all__ = [
 ]
 
 
-class Encoder(Elaboratable):
+class Encoder(Component):
     """Encode one-hot to binary.
 
     If one bit in ``i`` is asserted, ``n`` is low and ``o`` indicates the asserted bit.
@@ -36,12 +37,14 @@ class Encoder(Elaboratable):
         Invalid: either none or multiple input bits are asserted.
     """
 
+    i: Value
+    o: Value
+    n: Value
+
     def __init__(self, width: int):
         self.width = width
 
-        self.i = Signal(width)
-        self.o = Signal(range(width))
-        self.n = Signal()
+        super().__init__({"i": In(width), "o": Out(range(width)), "n": Out(1)})
 
     def elaborate(self, platform):
         m = Module()
@@ -54,7 +57,7 @@ class Encoder(Elaboratable):
         return m
 
 
-class PriorityEncoder(Elaboratable):
+class PriorityEncoder(Component):
     """Priority encode requests to binary.
 
     If any bit in ``i`` is asserted, ``n`` is low and ``o`` indicates the least significant
@@ -76,12 +79,14 @@ class PriorityEncoder(Elaboratable):
         Invalid: no input bits are asserted.
     """
 
+    i: Value
+    o: Value
+    n: Value
+
     def __init__(self, width: int):
         self.width = width
 
-        self.i = Signal(width)
-        self.o = Signal(range(width))
-        self.n = Signal()
+        super().__init__({"i": In(width), "o": Out(range(width)), "n": Out(1)})
 
     def elaborate(self, platform):
         m = Module()
@@ -90,7 +95,7 @@ class PriorityEncoder(Elaboratable):
         return m
 
 
-class Decoder(Elaboratable):
+class Decoder(Component):
     """Decode binary to one-hot.
 
     If ``n`` is low, only the ``i``-th bit in ``o`` is asserted.
@@ -111,12 +116,14 @@ class Decoder(Elaboratable):
         Invalid, no output bits are to be asserted.
     """
 
+    i: Value
+    n: Value
+    o: Value
+
     def __init__(self, width: int):
         self.width = width
 
-        self.i = Signal(range(width))
-        self.n = Signal()
-        self.o = Signal(width)
+        super().__init__({"i": In(range(width)), "n": In(1), "o": Out(width)})
 
     def elaborate(self, platform):
         m = Module()
@@ -136,7 +143,7 @@ class PriorityDecoder(Decoder):
     """
 
 
-class GrayEncoder(Elaboratable):
+class GrayEncoder(Component):
     """Encode binary to Gray code.
 
     Parameters
@@ -152,11 +159,13 @@ class GrayEncoder(Elaboratable):
         Encoded Gray code.
     """
 
+    i: Value
+    o: Value
+
     def __init__(self, width: int):
         self.width = width
 
-        self.i = Signal(width)
-        self.o = Signal(width)
+        super().__init__({"i": In(width), "o": Out(width)})
 
     def elaborate(self, platform):
         m = Module()
@@ -164,7 +173,7 @@ class GrayEncoder(Elaboratable):
         return m
 
 
-class GrayDecoder(Elaboratable):
+class GrayDecoder(Component):
     """Decode Gray code to binary.
 
     Parameters
@@ -180,11 +189,13 @@ class GrayDecoder(Elaboratable):
         Decoded natural binary.
     """
 
+    i: Value
+    o: Value
+
     def __init__(self, width: int):
         self.width = width
 
-        self.i = Signal(width)
-        self.o = Signal(width)
+        super().__init__({"i": In(width), "o": Out(width)})
 
     def elaborate(self, platform):
         m = Module()
