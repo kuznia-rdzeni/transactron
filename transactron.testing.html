@@ -813,8 +813,8 @@ executing. It is equivalent to:</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.testbenchio.</span></span><span class="sig-name descname"><span class="pre">CallTrigger</span></span><a class="headerlink" href="#transactron.testing.testbenchio.CallTrigger" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>A trigger which allows to call multiple methods and sample signals.</p>
-<p>The <cite>call()</cite> and <cite>call_try()</cite> methods on a <cite>TestbenchIO</cite> always wait at least one clock cycle. It follows
-that these methods can’t be used to perform calls to multiple methods in a single clock cycle. Usually
+<p>The <cite>call()</cite>, <cite>call_try()</cite> and <cite>call_must()</cite> methods on a <cite>TestbenchIO</cite> always wait at least one clock cycle.
+It follows that these methods can’t be used to perform calls to multiple methods in a single clock cycle. Usually
 this is not a problem, as different methods can be called from different simulation processes. But in cases
 when more control over the time when different calls happen is needed, this trigger class allows to call
 many methods in a single clock cycle.</p>
@@ -909,6 +909,11 @@ methods were not enabled. In case we only want to focus on the cycles when one o
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_init">
 <span class="sig-name descname"><span class="pre">call_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_init" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_must">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_must</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_must" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -1010,8 +1015,8 @@ methods were not enabled. In case we only want to focus on the cycles when one o
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.</span></span><span class="sig-name descname"><span class="pre">CallTrigger</span></span><a class="headerlink" href="#transactron.testing.CallTrigger" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>A trigger which allows to call multiple methods and sample signals.</p>
-<p>The <cite>call()</cite> and <cite>call_try()</cite> methods on a <cite>TestbenchIO</cite> always wait at least one clock cycle. It follows
-that these methods can’t be used to perform calls to multiple methods in a single clock cycle. Usually
+<p>The <cite>call()</cite>, <cite>call_try()</cite> and <cite>call_must()</cite> methods on a <cite>TestbenchIO</cite> always wait at least one clock cycle.
+It follows that these methods can’t be used to perform calls to multiple methods in a single clock cycle. Usually
 this is not a problem, as different methods can be called from different simulation processes. But in cases
 when more control over the time when different calls happen is needed, this trigger class allows to call
 many methods in a single clock cycle.</p>
@@ -1595,6 +1600,11 @@ propagates through the simulated circuits.</p>
 <dd></dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_must">
+<span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_must</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_must" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_result">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_result" title="Link to this definition"></a></dt>
 <dd></dd></dl>
@@ -1792,7 +1802,7 @@ between different mocks and testbench processes.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 22:06 2026-12-03.
+      <span class="lastupdated">Last updated on 08:58 2026-12-04.
       </span></p>
   </div>
 
