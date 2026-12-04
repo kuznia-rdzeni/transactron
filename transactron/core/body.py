@@ -2,7 +2,6 @@ from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import count
-from functools import cached_property
 
 from amaranth.lib.data import StructLayout
 from transactron.core.tmodule import CtrlPath, TModule
@@ -75,13 +74,16 @@ class Body(TransactionBase["Body"]):
         if self.nonexclusive:
             assert len(self.data_in.as_value()) == 0 or "combiner" in kwargs
 
-    @cached_property
-    def conditional_calls(self) -> set["Method"]:
-        return {
-            method
-            for method, calls in self.method_calls.items()
-            if any(len(ctrl_path.path) > len(self.ctrl_path.path) + 1 for ctrl_path, _, _ in calls)
-        }
+    def is_conditional(self, ctrl_path: CtrlPath) -> bool:
+        """Decides if a control path inside this body is guarded by a condition.
+
+        Arguments
+        ---------
+        ctrl_path : CtrlPath
+            A control path inside this body, e.g. of a method call.
+        """
+        assert self.ctrl_path.is_proper_prefix(ctrl_path)
+        return len(ctrl_path.path) > len(self.ctrl_path.path) + 1
 
     def _validate_arguments(self, en: Value, arg_rec: MethodStruct) -> Value:
         if self.validate_arguments is not None:

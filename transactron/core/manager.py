@@ -1,10 +1,12 @@
 from collections import defaultdict, deque
 from collections.abc import Callable, Iterable, Sequence, Collection, Mapping
+import re
 import textwrap
 from dataclasses import dataclass
+from functools import cached_property
 from os import environ
 from amaranth import *
-from itertools import chain, filterfalse, product
+from itertools import chain, combinations, filterfalse, product
 import networkx
 
 from transactron.utils import *
@@ -24,6 +26,8 @@ __all__ = ["TransactionManager"]
 type TransactionGraph = Graph[TBody]
 type TransactionGraphCC = GraphCC[TBody]
 type PriorityOrder = dict[TBody, int]
+# a simultaneity constraint between elements run by two transactions
+type SimultaneityEdgeEnds = tuple[tuple[TBody, Body], tuple[TBody, Body]]
 type TransactionScheduler = Callable[[MethodMap, TransactionGraph, TransactionGraphCC, PriorityOrder], Module]
 
 
@@ -40,7 +44,12 @@ class CallInfo:
     ancestors: tuple[MBody, ...]
     call_path: tuple[CtrlPath, ...]
     arg: MethodStruct
-    enable: Value
+    enable_signals: tuple[Value, ...]
+    conditional: bool
+
+    @cached_property
+    def enable(self) -> Value:
+        return Cat(self.enable_signals).all()
 
 
 class MethodMap:
@@ -102,28 +111,31 @@ class MethodMap:
             source: Body,
             ancestors: tuple[MBody, ...],
             call_path: tuple[CtrlPath, ...],
-            call_enable: Value,
+            call_enable: tuple[Value, ...],
+            conditional: bool,
         ):
             for method_obj, calls in source.method_calls.items():
                 method = MBody(method_obj._body)
                 for call_ctrl_path, arg_rec, enable_sig in calls:
                     new_ancestors = (method, *ancestors)
                     new_call_path = (*call_path, call_ctrl_path)
-                    new_call_enable = call_enable & enable_sig
+                    new_call_enable = (*call_enable, enable_sig)
+                    new_conditional = conditional or source.is_conditional(call_ctrl_path)
 
                     self.info_by_call[(transaction, method)].append(
                         CallInfo(
                             ancestors=new_ancestors,
                             call_path=new_call_path,
                             arg=arg_rec,
-                            enable=new_call_enable,
+                            enable_signals=new_call_enable,
+                            conditional=new_conditional,
                         )
                     )
 
                     if method not in self.methods_by_transaction[transaction]:
                         self.methods_by_transaction[transaction].append(method)
                         self.transactions_by_method[method].append(transaction)
-                    rec(transaction, method, new_ancestors, new_call_path, new_call_enable)
+                    rec(transaction, method, new_ancestors, new_call_path, new_call_enable, new_conditional)
 
         for obj in chain(methods, transactions):
             validate_root_call_tree(obj._body)
@@ -133,7 +145,7 @@ class MethodMap:
 
         for transaction in transactions:
             self.methods_by_transaction[TBody(transaction._body)] = []
-            rec(TBody(transaction._body), transaction._body, (), (), C(1))
+            rec(TBody(transaction._body), transaction._body, (), (), (), False)
 
         for transaction_or_method in self.methods_and_transactions:
             for method in transaction_or_method.method_calls.keys():
@@ -325,44 +337,148 @@ class TransactionManager(Elaboratable):
         return (args, runs)
 
     @staticmethod
-    def _conditionally_called(method_map: MethodMap) -> set[Body]:
-        ret: set[Body] = set()
+    def _side_condition(method_map: MethodMap, bdds: BddManager, transaction: TBody, elem: Body) -> Bdd:
+        """Condition under which `elem` runs when `transaction` runs."""
+        if elem is transaction:
+            return bdds.true
+        calls = method_map.info_by_call[(transaction, MBody(elem))]
+        assert calls
+        if not all(call.conditional for call in calls):
+            return bdds.true
+        condition = bdds.false
+        for call in calls:
+            call_condition = bdds.true
+            for enable in call.enable_signals:
+                call_condition &= bdds.var(enable)
+            condition |= call_condition
+        return condition
 
-        for (transaction, method), calls in method_map.info_by_call.items():
-            for call in calls:
-                for callee, caller in zip(call.ancestors, (*call.ancestors[1:], transaction)):
-                    if callee in [method._body for method in caller.conditional_calls]:
-                        ret.add(method)
-                        break
+    @staticmethod
+    def _enable_care_set(bdds: BddManager, calls: Iterable[CallInfo]) -> Bdd:
+        """Relations between enable signals of the calls which hold because of the control structure."""
+        enables = dict[Bdd, CtrlPath]()
+        for call in calls:
+            for enable, ctrl_path in zip(call.enable_signals, call.call_path):
+                enables[bdds.var(enable)] = ctrl_path
 
-        # Transactions that are simultaneous and have ready dependency to an conditionally called method behave
-        # like conditionally called -> add them to the set
-        conditional_to_infect = list(ret)
-        while conditional_to_infect:
-            method = conditional_to_infect.pop()
-            ready_dependent = {relation.end for relation in method.relations if relation.ready_dependent}
-            for dep in method.simultaneous_list:
-                if dep in ready_dependent and dep in method_map.transactions:
-                    # dep is simultaneous with conditionally called method - all called methods of dep are also
-                    # conditionally called
-                    for called_method in method_map.methods_by_transaction[TBody(dep)]:
-                        if called_method not in ret:
-                            ret.add(called_method)
-                            conditional_to_infect.append(called_method)
-                    ret.add(dep)
-                else:
-                    # dep is not ready dependent - semantics unclear
-                    raise RuntimeError(
-                        "Simultaneity constraint for conditionally called method "
-                        f"'{method.name}' {method.src_loc} not supported"
-                    )
+        # A call's enable signal is set exactly when the conditions on the call's control path hold,
+        # except the `AvoidedIf` conditions guarding transaction and method bodies (see `av_comb` in `TModule`).
+        # As `AvoidedIf` has no alternatives, the enables of calls on exclusive control paths (in different
+        # branches of an `If`/`Elif`/`Else` chain, different `Case`s of a `Switch` or different `State`s of
+        # an `FSM`) are never set together. Also, an enable implies the enables of calls whose control paths
+        # are prefixes of the call's control path.
+        care = bdds.true
+        for (var1, path1), (var2, path2) in combinations(enables.items(), 2):
+            if path1.exclusive_with(path2):
+                care &= ~(var1 & var2)
+            if path1.is_prefix(path2):
+                care &= ~var2 | var1
+            if path2.is_prefix(path1):
+                care &= ~var1 | var2
+        return care
 
-        return ret
+    @staticmethod
+    def _group_activations(
+        care: Bdd,
+        group: frozenset[TBody],
+        edges: Iterable[tuple[TBody, Bdd, TBody, Bdd]],
+    ) -> dict[TBody, Bdd]:
+        """Computes which transactions in a merged group are activated.
+
+        For every simultaneity edge between transactions `tr1` and `tr2`,
+        whose ends run under conditions `cond1` and `cond2`, the activations
+        must satisfy `(a1 & cond1) == (a2 & cond2)`. The greatest solution
+        is computed. It is simplified using the care set `care`, which holds
+        for all values the conditions can take, so it is exact only where
+        `care` holds.
+        """
+        constraints = defaultdict[TBody, list[tuple[Bdd, TBody, Bdd]]](list)
+        for tr1, cond1, tr2, cond2 in edges:
+            if tr1 in group and tr2 in group:
+                constraints[tr1].append((cond1, tr2, cond2))
+                constraints[tr2].append((cond2, tr1, cond1))
+
+        # fixpoint iteration, starting from all transactions activated
+        activations = dict.fromkeys(group, care.manager.true)
+        while True:
+            new_activations = dict[TBody, Bdd]()
+            for transaction in group:
+                activation = activations[transaction]
+                for cond, other, other_cond in constraints[transaction]:
+                    activation &= ~cond | (activations[other] & other_cond)
+                new_activations[transaction] = activation
+            if new_activations == activations:
+                break
+            activations = new_activations
+
+        for transaction, activation in activations.items():
+            # restricting with variables outside of the support can add them to the result
+            support = set(activation.support)
+            local_care = care.exists(*(var for var in care.support if var not in support))
+            restricted = activation.restrict(local_care)
+            if restricted.size < activation.size:
+                activations[transaction] = restricted
+
+        return activations
+
+    @classmethod
+    def _activations(
+        cls,
+        method_map: MethodMap,
+        bdds: BddManager,
+        edge_ends: Iterable[SimultaneityEdgeEnds],
+        groups: Iterable[frozenset[TBody]],
+    ) -> dict[TBody, Bdd]:
+        """Computes the activations of transactions in merged groups, see `_group_activations`."""
+        edge_ends = list(edge_ends)
+        side_conditions = {end: cls._side_condition(method_map, bdds, *end) for ends in edge_ends for end in ends}
+        care = cls._enable_care_set(
+            bdds,
+            chain.from_iterable(
+                method_map.info_by_call[(tr, MBody(elem))]
+                for (tr, elem), cond in side_conditions.items()
+                if not cond.is_true
+            ),
+        )
+        edges = [
+            (end1[0], side_conditions[end1], end2[0], side_conditions[end2]) for end1, end2 in edge_ends if end1 != end2
+        ]
+        activations = dict[TBody, Bdd]()
+        for group in groups:
+            activations |= cls._group_activations(care, group, edges)
+        return activations
+
+    @classmethod
+    def _activation_enables(
+        cls,
+        m: TModule,
+        method_map: MethodMap,
+        edge_ends: Iterable[SimultaneityEdgeEnds],
+        groups: Iterable[frozenset[TBody]],
+    ) -> dict[TBody, Value]:
+        """Generates a circuit computing the activations of transactions in merged groups.
+
+        Transactions which are always activated are omitted.
+        """
+        bdds = BddManager(dynamic_reordering=True)
+        activations = {
+            transaction: activation
+            for transaction, activation in cls._activations(method_map, bdds, edge_ends, groups).items()
+            if not activation.is_true
+        }
+        if not activations:
+            return {}
+        # BDDs used in the computation are gone, so only the size of the activations is reduced
+        bdds.reorder()
+        ordered = sorted(activations, key=lambda transaction: transaction.name)
+        # transaction names need not be valid attribute names
+        names = [re.sub(r"\W", "_", f"active{i}_{transaction.name}") for i, transaction in enumerate(ordered)]
+        network = BddNetwork(**{name: activations[transaction] for name, transaction in zip(names, ordered)})
+        m.submodules.activations = network
+        return {transaction: getattr(network, name) for name, transaction in zip(names, ordered)}
 
     def _simultaneous(self):
         method_map = MethodMap(self.transactions, self.methods)
-        ready_dependencies = self._ready_dependencies(method_map)
-        conditionally_called = self._conditionally_called(method_map)
 
         # remove orderings between simultaneous methods/transactions
         # TODO: can it be done after transitivity, possibly catching more cases?
@@ -388,6 +504,7 @@ class TransactionManager(Elaboratable):
                 independents[transaction1].add(transaction2)
 
         simultaneous = set[frozenset[TBody]]()
+        edge_ends = dict[frozenset[tuple[TBody, Body]], SimultaneityEdgeEnds]()
 
         all_simultaneous = set[TBody]()
         for elem in method_map.methods_and_transactions:
@@ -405,6 +522,7 @@ class TransactionManager(Elaboratable):
                             )
                         )
                     simultaneous.add(frozenset({tr1, tr2}))
+                    edge_ends.setdefault(frozenset({(tr1, elem), (tr2, sim_elem)}), ((tr1, elem), (tr2, sim_elem)))
 
         # step 2: transitivity computation
         tr_simultaneous = set[frozenset[TBody]]()
@@ -444,14 +562,16 @@ class TransactionManager(Elaboratable):
             methods[transaction] = method
             self.methods.append(method)
 
-        # step 5: construct merged transactions
+        # step 5: compute activations of transactions in groups
+        enables = self._activation_enables(m, method_map, edge_ends.values(), final_simultaneous)
+
+        # step 6: construct merged transactions
         with DependencyContext(DependencyManager()):
             for group in final_simultaneous:
                 name = "_".join([t.name for t in group])
                 with Transaction(name=name).body(m):
                     for transaction in group:
-                        nontrivial_deps = ready_dependencies[transaction] & conditionally_called
-                        methods[transaction](m, enable_call=Cat(dep.run for dep in nontrivial_deps).all())
+                        methods[transaction](m, enable_call=enables.get(transaction, C(1)))
             self.transactions += DependencyContext.get().get_dependency(TransactionsKey())
 
         return m

@@ -162,3 +162,53 @@ class TestNotRunningConditionCalling(TestCaseWithSimulator):
 
         with self.run_simulation(circ) as sim:
             sim.add_testbench(process)
+
+
+class ConditionalConditionTestCircuit(Elaboratable):
+    def __init__(self, target: Method):
+        self.target = target
+        self.source = Method()
+        self.call = Signal()
+        self.cond = Signal()
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        inner = Method()
+
+        @def_method(m, inner)
+        def _():
+            with condition(m) as branch:
+                with branch(self.cond):
+                    self.target(m)
+
+        @def_method(m, self.source)
+        def _():
+            with m.If(self.call):
+                inner(m)
+
+        return m
+
+
+class TestConditionalCondition(TestCaseWithSimulator):
+    def test_conditional_condition(self):
+        target = TestbenchIO(Adapter())
+        dut = ConditionalConditionTestCircuit(target.adapter.iface)
+        circ = SimpleTestCircuit(dut)
+        m = ModuleConnector(test_circuit=circ, target=target)
+
+        async def process(sim: TestbenchContext):
+            for en_src, en_target, call, cond in product([0, 1], repeat=4):
+                circ.source.set_enable(sim, en_src)
+                target.set_enable(sim, en_target)
+                sim.set(dut.call, call)
+                sim.set(dut.cond, cond)
+
+                # the inactive call still locks the condition branch
+                assert circ.source.get_done(sim) == (en_src and cond and en_target)
+                assert target.get_done(sim) == (en_src and call and cond and en_target)
+
+                await sim.tick()
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(process)
