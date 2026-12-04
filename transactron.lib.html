@@ -3355,6 +3355,14 @@ Alternatively, the source location to use instead of the default.</p>
 </dd></dl>
 
 <dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.lib.storage.MemoryBank.clear">
+<span class="sig-name descname"><span class="pre">clear</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">PROVIDED:</span> <span class="pre">1&gt;]</span></span><a class="headerlink" href="#transactron.lib.storage.MemoryBank.clear" title="Link to this definition"></a></dt>
+<dd><p>Clears pending reads.</p>
+<p>Responses to all read requests issued before or simultaneously with <cite>clear</cite> are discarded.
+Writes are not affected.</p>
+</dd></dl>
+
+<dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.lib.storage.MemoryBank.read">
 <span class="sig-name descname"><span class="pre">read</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">PROVIDED:</span> <span class="pre">1&gt;]</span></span><a class="headerlink" href="#transactron.lib.storage.MemoryBank.read" title="Link to this definition"></a></dt>
 <dd><p>The read ports.</p>
@@ -3951,7 +3959,7 @@ Alternatively, the source location to use instead of the default.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 08:58 2026-12-04.
+      <span class="lastupdated">Last updated on 16:29 2026-12-04.
       </span></p>
   </div>
 
