@@ -27,7 +27,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from typing import IO, Any, ClassVar, Literal, cast
+from typing import IO, Any, ClassVar, Literal, NotRequired, TypedDict, cast
 
 from amaranth import Elaboratable, Fragment, Shape, ShapeCastable
 from amaranth.lib import data
@@ -44,6 +44,17 @@ __all__ = [
     "GRAPH_FORMAT_VERSION",
     "GraphExportOptions",
     "GraphFormat",
+    "JsonArrayType",
+    "JsonCall",
+    "JsonEnumType",
+    "JsonFieldsType",
+    "JsonGraph",
+    "JsonModule",
+    "JsonNode",
+    "JsonOtherType",
+    "JsonRelation",
+    "JsonScalarType",
+    "JsonType",
     "RelationKind",
     "TransactronGraph",
     "extract_graph",
@@ -53,6 +64,116 @@ GRAPH_FORMAT_VERSION = 1
 
 type GraphFormat = Literal["json", "dot", "elk", "mermaid"]
 type RelationKind = Literal["simultaneous", "independent", "conflict", "priority"]
+
+# The JSON format, as read by the viewer (`src/data.ts` in transactron-sprotty).
+
+JsonModule = TypedDict(
+    "JsonModule",
+    {
+        "id": str,
+        "name": str,
+        "class": str,
+        "py_module": NotRequired[str],
+        "parent": str | None,
+    },
+)
+"""A module of the design. `py_module` is the Python module defining its class."""
+
+
+class JsonNode(TypedDict):
+    """A transaction or method."""
+
+    id: str
+    kind: Literal["transaction", "method"]
+    name: str
+    module: str
+    src_loc: tuple[str, int]
+    in_width: int
+    out_width: int
+    in_type: int
+    """Index into `JsonGraph` ``types``."""
+    out_type: int
+    """Index into `JsonGraph` ``types``."""
+    parent: NotRequired[str]
+    """The transaction/method in whose body this one is defined (e.g. by `condition`)."""
+    nested_conditional: NotRequired[bool]
+    """Defined under a condition (``m.If`` etc.) inside the parent."""
+    flags: NotRequired[list[str]]
+
+
+class JsonCall(TypedDict):
+    caller: str
+    callee: str
+    count: int
+    conditional: bool
+
+
+JsonRelation = TypedDict(
+    "JsonRelation",
+    {
+        "kind": RelationKind,
+        "from": str,
+        "to": str,
+        "ordered": NotRequired[bool],
+        "ready_dependent": NotRequired[bool],
+        "implicit": NotRequired[bool],
+    },
+)
+"""A scheduling relation. `implicit` relations are implied by nesting (e.g. created by `condition`)."""
+
+
+class JsonScalarType(TypedDict):
+    kind: Literal["unsigned", "signed"]
+    width: int
+
+
+class JsonFieldsType(TypedDict):
+    kind: Literal["struct", "union", "flexible"]
+    width: int
+    name: NotRequired[str]
+    """Name of a `data.Struct`/`data.Union` subclass; absent for anonymous layouts."""
+    fields: list[tuple[str, int, int]]
+    """Name, bit offset and type index of each field."""
+
+
+class JsonArrayType(TypedDict):
+    kind: Literal["array"]
+    width: int
+    name: NotRequired[str]
+    length: int
+    elem: int
+
+
+class JsonEnumType(TypedDict):
+    kind: Literal["enum"]
+    width: int
+    signed: bool
+    name: str
+    members: list[tuple[str, int | str]]
+
+
+class JsonOtherType(TypedDict):
+    """A shape-castable not described in detail."""
+
+    kind: Literal["other"]
+    width: int
+    signed: bool
+    name: str
+
+
+type JsonType = JsonScalarType | JsonFieldsType | JsonArrayType | JsonEnumType | JsonOtherType
+"""Description of an Amaranth shape. Shapes refer to other shapes by index."""
+
+
+class JsonGraph(TypedDict):
+    format: str
+    version: int
+    name: str
+    modules: list[JsonModule]
+    nodes: list[JsonNode]
+    calls: list[JsonCall]
+    relations: list[JsonRelation]
+    types: list[JsonType]
 
 
 def _unwrap(obj: Any) -> Any:
@@ -203,18 +324,28 @@ class _TypeTable:
     """
 
     def __init__(self):
-        self.entries: list[dict[str, Any]] = []
-        self._index: dict[str, int] = {}
-
-    def _intern(self, entry: dict[str, Any]) -> int:
-        key = json.dumps(entry, sort_keys=True)
-        idx = self._index.get(key)
-        if idx is None:
-            idx = self._index[key] = len(self.entries)
-            self.entries.append(entry)
-        return idx
+        self.entries: list[JsonType] = []
+        self._index: dict[tuple[type, Any], int] = {}
 
     def add(self, shape: Any) -> int:
+        """Index of the description of `shape`, which is added if needed."""
+        if not isinstance(shape, (ShapeCastable, type)):
+            shape = Shape.cast(shape)
+        # Layouts with the same fields are equal, even if one is a struct and the other a union.
+        key = (type(shape), shape)
+        try:
+            idx = self._index.get(key)
+        except TypeError:  # an unhashable shape-castable
+            return self._append(self._describe(shape))
+        if idx is None:
+            idx = self._index[key] = self._append(self._describe(shape))
+        return idx
+
+    def _append(self, entry: JsonType) -> int:
+        self.entries.append(entry)
+        return len(self.entries) - 1
+
+    def _describe(self, shape: Any) -> JsonType:
         name: str | None = None
         # Struct/Union classes (`class Foo(data.Struct)`) are named layouts.
         if isinstance(shape, type) and issubclass(shape, data.View):
@@ -222,49 +353,40 @@ class _TypeTable:
             shape = data.Layout.cast(cast(Any, shape))
 
         if isinstance(shape, data.Layout):
-            entry: dict[str, Any] = {"width": shape.size}
-            if name is not None:
-                entry["name"] = name
+            entry: JsonArrayType | JsonFieldsType
             if isinstance(shape, data.ArrayLayout):
-                entry.update(kind="array", length=shape.length, elem=self.add(shape.elem_shape))
+                elem = self.add(shape.elem_shape)
+                entry = JsonArrayType(kind="array", width=shape.size, length=shape.length, elem=elem)
             else:
+                kind: Literal["struct", "union", "flexible"]
                 if isinstance(shape, data.StructLayout):
                     kind = "struct"
                 elif isinstance(shape, data.UnionLayout):
                     kind = "union"
                 else:
                     kind = "flexible"
-                fields = [[fname, f.offset, self.add(f.shape)] for fname, f in shape]
+                fields = [(str(fname), f.offset, self.add(f.shape)) for fname, f in shape]
                 if kind == "struct":
                     fields.sort(key=lambda f: f[1])
-                entry.update(kind=kind, fields=fields)
-            return self._intern(entry)
-
-        if isinstance(shape, type) and issubclass(shape, enum.Enum):
-            cast_shape = Shape.cast(shape)
-            return self._intern(
-                {
-                    "kind": "enum",
-                    "name": shape.__qualname__,
-                    "width": cast_shape.width,
-                    "signed": cast_shape.signed,
-                    "members": [[m.name, _enum_value(m)] for m in shape],
-                }
-            )
-
-        if isinstance(shape, ShapeCastable):
-            cast_shape = Shape.cast(shape)
-            return self._intern(
-                {
-                    "kind": "other",
-                    "name": type(shape).__qualname__,
-                    "width": cast_shape.width,
-                    "signed": cast_shape.signed,
-                }
-            )
+                entry = JsonFieldsType(kind=kind, width=shape.size, fields=fields)
+            if name is not None:
+                entry["name"] = name
+            return entry
 
         cast_shape = Shape.cast(shape)
-        return self._intern({"kind": "signed" if cast_shape.signed else "unsigned", "width": cast_shape.width})
+        if isinstance(shape, type) and issubclass(shape, enum.Enum):
+            return JsonEnumType(
+                kind="enum",
+                width=cast_shape.width,
+                signed=cast_shape.signed,
+                name=shape.__qualname__,
+                members=[(m.name, _enum_value(m)) for m in shape],
+            )
+        if isinstance(shape, ShapeCastable):
+            return JsonOtherType(
+                kind="other", width=cast_shape.width, signed=cast_shape.signed, name=type(shape).__qualname__
+            )
+        return JsonScalarType(kind="signed" if cast_shape.signed else "unsigned", width=cast_shape.width)
 
 
 def _enum_value(member: enum.Enum) -> int | str:
@@ -343,9 +465,9 @@ class TransactronGraph:
         if body.parent is not None and id(body.parent) in self._body_ids:
             return body.parent
 
-    def to_dict(self) -> dict[str, Any]:
+    def to_dict(self) -> JsonGraph:
         """Serialize the graph to a JSON-compatible dictionary."""
-        modules = [
+        modules: list[JsonModule] = [
             {
                 "id": m.id,
                 "name": m.name,
@@ -357,7 +479,7 @@ class TransactronGraph:
         ]
 
         types = _TypeTable()
-        nodes = []
+        nodes: list[JsonNode] = []
         module_of: dict[int, str] = {}
         for module in self._modules():
             for body in module.bodies:
@@ -365,12 +487,12 @@ class TransactronGraph:
 
         for body in sorted(self.bodies, key=lambda b: b.def_order):
             src_file, src_line = body.src_loc
-            node: dict[str, Any] = {
+            node: JsonNode = {
                 "id": self.body_id(body),
                 "kind": "transaction" if self.is_transaction(body) else "method",
                 "name": body.name,
                 "module": module_of[id(body)],
-                "src_loc": [_relpath(src_file), src_line],
+                "src_loc": (_relpath(src_file), src_line),
                 "in_width": len(body.data_in.as_value()),
                 "out_width": len(body.data_out.as_value()),
                 "in_type": types.add(body.data_in.shape()),
@@ -388,7 +510,7 @@ class TransactronGraph:
                 node["flags"] = flags
             nodes.append(node)
 
-        calls = []
+        calls: list[JsonCall] = []
         for body in self.bodies:
             conditional = body.conditional_calls
             for method_obj, call_list in body.method_calls.items():
@@ -407,10 +529,10 @@ class TransactronGraph:
             pa, pb = self._parent(a), self._parent(b)
             return pa is b or pb is a or (pa is not None and pa is pb)
 
-        relations = []
+        relations: list[JsonRelation] = []
         seen_simultaneous: set[frozenset[int]] = set()
 
-        def add_relation(rel: dict[str, Any], implicit: bool):
+        def add_relation(rel: JsonRelation, implicit: bool):
             # Relations implied by nesting (`condition` etc.) are marked as such.
             if implicit:
                 rel["implicit"] = True
@@ -596,7 +718,7 @@ def extract_graph(
 # ---- Diagram exports ----
 
 
-def _type_short(types: list[dict[str, Any]], idx: int, depth: int = 1) -> str:
+def _type_short(types: list[JsonType], idx: int, depth: int = 1) -> str:
     """Short, one-line description of a shape. `depth` limits the expansion of anonymous structures."""
     t = types[idx]
     match t["kind"]:
@@ -616,12 +738,12 @@ def _type_short(types: list[dict[str, Any]], idx: int, depth: int = 1) -> str:
             return "{" + ", ".join(f"{name}: {_type_short(types, ty, depth - 1)}" for name, _, ty in t["fields"]) + "}"
 
 
-def _anonymous_fields(t: dict[str, Any]) -> list[Any] | None:
-    if t["kind"] in ("struct", "union", "flexible") and "name" not in t:
+def _anonymous_fields(t: JsonType) -> list[tuple[str, int, int]] | None:
+    if (t["kind"] == "struct" or t["kind"] == "union" or t["kind"] == "flexible") and "name" not in t:
         return t["fields"]
 
 
-def _signature(types: list[dict[str, Any]], node: dict[str, Any]) -> str:
+def _signature(types: list[JsonType], node: JsonNode) -> str:
     """One-line signature of a method, e.g. ``read() → {data: unsigned(8)}``."""
     in_fields = _anonymous_fields(types[node["in_type"]])
     if in_fields is not None:
@@ -666,11 +788,11 @@ class _Container:
 class _View:
     """Diagram contents after applying the export options. Shared by all diagram formats."""
 
-    def __init__(self, graph: dict[str, Any], options: GraphExportOptions):
+    def __init__(self, graph: JsonGraph, options: GraphExportOptions):
         self.options = options
         self.name: str = graph["name"]
-        self.types: list[dict[str, Any]] = graph["types"]
-        self.nodes: dict[str, dict[str, Any]] = {n["id"]: n for n in graph["nodes"]}
+        self.types = graph["types"]
+        self.nodes = {n["id"]: n for n in graph["nodes"]}
         self._idents: dict[str, str] = {}
         self._used_idents: set[str] = set()
         self._make_containers(graph["modules"])
@@ -678,7 +800,7 @@ class _View:
         self._make_call_edges(graph["calls"])
         self._make_relation_edges(graph["relations"])
 
-    def _make_containers(self, modules_data: list[dict[str, Any]]):
+    def _make_containers(self, modules_data: list[JsonModule]):
         options = self.options
 
         def outermost(node_id: str) -> str:
@@ -729,7 +851,7 @@ class _View:
                 self.container[i] = cont = container_of(i)
                 cont.nodes.append(i)
 
-    def _make_call_edges(self, calls_data: list[dict[str, Any]]):
+    def _make_call_edges(self, calls_data: list[JsonCall]):
         # (caller, callee) -> [forward data, backward data, conditional]
         calls: dict[tuple[str, str], list[bool]] = {}
         for call in calls_data:
@@ -754,7 +876,7 @@ class _View:
             else:
                 self.edges.append(_Edge(caller, callee, "none", style))
 
-    def _make_relation_edges(self, relations_data: list[dict[str, Any]]):
+    def _make_relation_edges(self, relations_data: list[JsonRelation]):
         seen: set[tuple[str, str, str]] = set()
         for rel in relations_data:
             kind = rel["kind"]
