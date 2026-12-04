@@ -229,7 +229,7 @@ class TestConditionalConnect(TestCaseWithSimulator):
                 for source, en_src in zip(circ.sources, en_srcs):
                     source.set_enable(sim, en_src)
                 circ.sink.set_enable(sim, en_sink)
-                sim.set(dut.write_conds, Const.cast(Cat(write_conds)).value)
+                sim.set(dut.write_conds, Cat(write_conds))
                 sim.set(dut.read_cond, read_cond)
 
                 # which calls are active (unconditional calls always are)
@@ -416,7 +416,7 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
 
         async def process(sim: TestbenchContext):
             for cond_values in product([0, 1], repeat=len(dut.conds)):
-                sim.set(dut.conds, Const.cast(Cat(cond_values)).value)
+                sim.set(dut.conds, Cat(cond_values))
                 conds = dut.call_conditions(cond_values)
 
                 # the greatest solution is the union of all solutions
@@ -429,7 +429,7 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
 
                 # all transactions form one group, which runs only if all are ready
                 for unready in [None, *range(transactions)]:
-                    sim.set(dut.ready, Const.cast(Cat(i != unready for i in range(transactions))).value)
+                    sim.set(dut.ready, Cat(i != unready for i in range(transactions)))
                     group = unready is None
                     assert sim.get(dut.runs) == (Const.cast(Cat(activations)).value if group else 0)
                     assert sim.get(dut.call_runs) == (Const.cast(Cat(call_runs)).value if group else 0)
