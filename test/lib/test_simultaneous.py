@@ -193,15 +193,16 @@ class ConditionalConditionTestCircuit(Elaboratable):
 class TestConditionalCondition(TestCaseWithSimulator):
     def test_conditional_condition(self):
         target = TestbenchIO(Adapter())
-        circ = SimpleTestCircuit(ConditionalConditionTestCircuit(target.adapter.iface))
+        dut = ConditionalConditionTestCircuit(target.adapter.iface)
+        circ = SimpleTestCircuit(dut)
         m = ModuleConnector(test_circuit=circ, target=target)
 
         async def process(sim: TestbenchContext):
             for en_src, en_target, call, cond in product([0, 1], repeat=4):
                 circ.source.set_enable(sim, en_src)
                 target.set_enable(sim, en_target)
-                sim.set(circ._dut.call, call)
-                sim.set(circ._dut.cond, cond)
+                sim.set(dut.call, call)
+                sim.set(dut.cond, cond)
 
                 # the inactive call still locks the condition branch
                 assert circ.source.get_done(sim) == (en_src and cond and en_target)

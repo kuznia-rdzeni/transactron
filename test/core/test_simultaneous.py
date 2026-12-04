@@ -155,16 +155,17 @@ class TestSimultaneousConditional(TestCaseWithSimulator):
     @pytest.mark.parametrize("use_enable", [False, True])
     @pytest.mark.parametrize("deep_condition", [False, True])
     def test_simultaneous_conditional(self, use_enable: bool, deep_condition: bool):
-        circ = SimpleTestCircuit(SimultaneousConditionalTestCircuit(use_enable, deep_condition), exclude=["method_b"])
+        dut = SimultaneousConditionalTestCircuit(use_enable, deep_condition)
+        circ = SimpleTestCircuit(dut, exclude=["method_b"])
 
         async def process(sim: TestbenchContext):
             for en_a, en_int, cond in product([0, 1], [0, 1], [0, 1]):
                 circ.method_a.set_enable(sim, en_a)
                 circ.internal_method.set_enable(sim, en_int)
-                sim.set(circ._dut.cond, cond)
+                sim.set(dut.cond, cond)
                 done_a = circ.method_a.get_done(sim)
                 done_int = circ.internal_method.get_done(sim)
-                b_run = sim.get(circ._dut.method_b.run)
+                b_run = sim.get(dut.method_b.run)
 
                 # method_b and internal_method run together, only when method_b is called
                 assert b_run == done_int == (en_a and en_int and cond)
@@ -560,12 +561,13 @@ class UncalledConditionalConnectTestCircuit(Elaboratable):
 
 class TestUncalledConditionalConnect(TestCaseWithSimulator):
     def test_uncalled_conditional_connect(self):
-        circ = SimpleTestCircuit(UncalledConditionalConnectTestCircuit())
+        dut = UncalledConditionalConnectTestCircuit()
+        circ = SimpleTestCircuit(dut)
 
         async def process(sim: TestbenchContext):
             circ.sink.enable(sim)
             for cond in [0, 1]:
-                sim.set(circ._dut.cond, cond)
+                sim.set(dut.cond, cond)
                 # the write is in a method which is never called, so the read can't run
                 assert not circ.sink.get_done(sim)
                 await sim.tick()
