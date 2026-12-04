@@ -2,22 +2,11 @@
 
 from enum import IntFlag
 from collections import defaultdict
-from typing import Literal, Protocol, overload
+from typing import Literal, overload
 
 from amaranth import Elaboratable, Fragment
 from .tracing import TracingFragment
-
-
-class Owned(Protocol):
-    name: str
-    owner: Elaboratable | None
-
-    @property
-    def owned_name(self):
-        if self.owner is not None and self.owner.__class__.__name__ != self.name:
-            return f"{self.owner.__class__.__name__}_{self.name}"
-        else:
-            return self.name
+from .utils import Owned
 
 
 class Direction(IntFlag):

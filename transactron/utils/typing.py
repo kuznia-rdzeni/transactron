@@ -25,6 +25,7 @@ __all__ = [
     "MethodStruct",
     "NameIntDict",
     "NameValueDict",
+    "Owned",
     "ROGraph",
     "ReturnDict",
 ]
@@ -49,6 +50,18 @@ type GraphCC[T] = set[T]
 @runtime_checkable
 class HasDebugSignals(Protocol):
     def debug_signals(self) -> DebugBundle: ...
+
+
+class Owned(Protocol):
+    name: str
+    owner: Elaboratable | None
+
+    @property
+    def owned_name(self):
+        if self.owner is not None and self.owner.__class__.__name__ != self.name:
+            return f"{self.owner.__class__.__name__}_{self.name}"
+        else:
+            return self.name
 
 
 def type_self_kwargs_as[**P](as_func: Callable[Concatenate[Any, P], Any]):
