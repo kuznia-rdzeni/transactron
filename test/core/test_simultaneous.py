@@ -229,7 +229,7 @@ class TestConditionalConnect(TestCaseWithSimulator):
                 for source, en_src in zip(circ.sources, en_srcs):
                     source.set_enable(sim, en_src)
                 circ.sink.set_enable(sim, en_sink)
-                sim.set(dut.write_conds, sum(cond << i for i, cond in enumerate(write_conds)))
+                sim.set(dut.write_conds, Const.cast(Cat(write_conds)).value)
                 sim.set(dut.read_cond, read_cond)
 
                 # which calls are active (unconditional calls always are)
@@ -416,7 +416,7 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
 
         async def process(sim: TestbenchContext):
             for cond_values in product([0, 1], repeat=len(dut.conds)):
-                sim.set(dut.conds, sum(cond << i for i, cond in enumerate(cond_values)))
+                sim.set(dut.conds, Const.cast(Cat(cond_values)).value)
                 conds = dut.call_conditions(cond_values)
 
                 # the greatest solution is the union of all solutions
@@ -429,10 +429,10 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
 
                 # all transactions form one group, which runs only if all are ready
                 for unready in [None, *range(transactions)]:
-                    sim.set(dut.ready, sum(1 << i for i in range(transactions) if i != unready))
+                    sim.set(dut.ready, Const.cast(Cat(i != unready for i in range(transactions))).value)
                     group = unready is None
-                    assert sim.get(dut.runs) == (sum(a << i for i, a in enumerate(activations)) if group else 0)
-                    assert sim.get(dut.call_runs) == (sum(r << i for i, r in enumerate(call_runs)) if group else 0)
+                    assert sim.get(dut.runs) == (Const.cast(Cat(activations)).value if group else 0)
+                    assert sim.get(dut.call_runs) == (Const.cast(Cat(call_runs)).value if group else 0)
                     await sim.tick()
 
         with self.run_simulation(dut) as sim:
