@@ -280,7 +280,16 @@ def _restrict(
     care: autoref.Function,
     memo: dict[tuple[autoref.Function, autoref.Function], autoref.Function],
 ) -> autoref.Function:
-    """Coudert-Madre restrict with sibling substitution; smaller results than `dd.cudd.restrict`."""
+    """Restrict [1]_ with two-sided sibling matching (`tsm_td` in [2]_); smaller results than `dd.cudd.restrict`.
+
+    References
+    ----------
+    .. [1] O. Coudert, C. Berthet, J. C. Madre, "Verification of synchronous sequential machines
+       based on symbolic execution", Automatic Verification Methods for Finite State Systems,
+       LNCS 407, Springer, 1989.
+    .. [2] T. R. Shiple, R. Hojati, A. L. Sangiovanni-Vincentelli, R. K. Brayton, "Heuristic
+       minimization of BDDs using don't cares", DAC 1994.
+    """
     if care == bdd.false:
         return bdd.false
     if care == bdd.true:
