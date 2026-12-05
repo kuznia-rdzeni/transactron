@@ -1,7 +1,7 @@
 from amaranth import *
 from amaranth_types import ValueLike
 
-from ..utils import SrcLoc
+from ..utils import SrcLoc, get_src_loc
 from ..core import TModule, Transaction, Body
 from contextlib import contextmanager
 
@@ -60,26 +60,42 @@ def condition(m: TModule, *, nonblocking: bool = False, priority: bool = False):
     conds = list[Signal]()
 
     @contextmanager
-    def branch(cond: ValueLike | None = None, *, src_loc: int | SrcLoc = 2):
-        nonlocal last
-        if last:
-            raise RuntimeError("Condition clause added after catch-all")
+    def add_transaction(mod: TModule, cond: ValueLike, src_loc: SrcLoc):
         ready = Signal()
-        m.d.top_comb += ready.eq(Value.cast(cond).bool() if cond is not None else ~Cat(*conds).any())
+        m.d.top_comb += ready.eq(Value.cast(cond).bool())
         conds.append(ready)
         name = f"{this.name}_cond{len(transactions)}"
-        with (transaction := Transaction(name=name, src_loc=src_loc)).body(m, ready=ready):
+        with Transaction(name=name, src_loc=src_loc).body(mod, ready=ready) as transaction:
             yield
         if transactions and priority:
             transactions[-1].schedule_before(transaction._body)
+        transactions.append(transaction._body)
+
+    @contextmanager
+    def branch(cond: ValueLike | None = None, *, src_loc: int | SrcLoc = 1):
+        nonlocal last
+        if last:
+            raise RuntimeError("Condition clause added after catch-all")
+        with add_transaction(m, cond if cond is not None else ~Cat(*conds).any(), get_src_loc(src_loc)):
+            yield
         if cond is None:
             last = True
-        transactions.append(transaction._body)
 
     yield branch
 
-    if nonblocking and not last:
-        with branch():
+    # The extra transaction runs when the condition is nonblocking and none
+    # of the branch conditions is true, or when the condition is placed under
+    # an inactive control structure (e.g. `m.If`), so that the containing body
+    # is not blocked. In the latter case, it is defined in a separate module,
+    # so that its readiness is not guarded by the control structure.
+    under_ctrl = len(m.ctrl_path.path) > len(this.ctrl_path.path) + 1
+    if nonblocking and not last or under_ctrl:
+        active = Signal()
+        m.d.av_comb += active.eq(1)
+        extra_m = m
+        if under_ctrl:
+            m.submodules += (extra_m := TModule())
+        with add_transaction(extra_m, ~active | nonblocking & ~Cat(*conds).any(), get_src_loc(1)):
             pass
 
     this.simultaneous_alternatives(*transactions)
