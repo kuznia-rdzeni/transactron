@@ -65,7 +65,7 @@ def condition(m: TModule, *, nonblocking: bool = False, priority: bool = False):
         m.d.top_comb += ready.eq(Value.cast(cond).bool())
         conds.append(ready)
         name = f"{this.name}_cond{len(transactions)}"
-        with (transaction := Transaction(name=name, src_loc=src_loc)).body(mod, ready=ready):
+        with Transaction(name=name, src_loc=src_loc).body(mod, ready=ready) as transaction:
             yield
         if transactions and priority:
             transactions[-1].schedule_before(transaction._body)
