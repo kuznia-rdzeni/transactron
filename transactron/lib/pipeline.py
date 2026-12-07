@@ -1,4 +1,4 @@
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Sequence, Iterator
 from dataclasses import dataclass
 from inspect import Parameter, signature
 from typing import NotRequired, Protocol, TypedDict, Unpack, final
@@ -444,6 +444,55 @@ class PipelineBuilder(Elaboratable):
             self.call_method(method, src_loc=src_loc, **kwargs)
 
         return decorator
+
+    def custom_stage(self):
+        """Add a custom stage to the pipeline.
+
+        NOTE: This is power-user functionality that allows you to customize
+        the functionality of the pipeline. Only use this is any other function
+        doesn't provide your needs.
+
+        The expected function interface of the wrapped function is:
+        .. highlight:: python
+        .. code-block:: python
+
+            @p.custom_stage
+            def _(next_stage_requires):
+                # next_stage_requires is the set of the names of signals required
+                # by the rest of the pipeline
+
+                # we need to specify the input signal names that this stage requires,
+                # in return we get the shapes of the inputs we requested (map name->shape)
+                this_stage_input_shapes = yield this_stage_requires
+
+                # we must return the shapes of the outputs we produce, in return we get
+                # methods for getting the previous stage's inputs and pushing the outputs
+                m, pull, push = yield this_stage_output_shapes
+
+                # at this point we are expected to create transaction/-s that will use those methods
+
+                # optionally additional clear methods can be returned
+                # return [clear1, clear2]
+
+        Please note that due to this mechanism not knowing the generated fields from this stage
+        at the time of calling, the shape and variable availability checks are not performed for all
+        later stages until the elaboration time. This can cause degradation in debugging experience.
+
+        Please also note that the final part of the body will probably be called after current's module
+        elaboration, as such use of caller's ``TModule`` should be avoided.
+
+        Returns
+        -------
+        Callable
+            decorator around the stage descriptor
+        """
+        def decorator(func: Callable[[set[str]], Iterator]):
+
+            pass
+
+        return decorator
+
+
 
     def connector(self, connector: Callable[[MethodLayout], _ConnectorModule]) -> None:
         """Insert a custom connector module after the current pipeline stage.
