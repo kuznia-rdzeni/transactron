@@ -29,13 +29,13 @@ def pytest_runtest_setup(item: pytest.Item) -> None:
     Called to perform the setup phase for every test, so
     it is a perfect moment to set environment variables.
     """
-    if item.config.getoption("--transactron-traces", False):  # type: ignore
+    if item.config.getoption("--transactron-traces", False):
         os.environ["__TRANSACTRON_DUMP_TRACES"] = "1"
 
-    if item.config.getoption("--transactron-profile", False):  # type: ignore
+    if item.config.getoption("--transactron-profile", False):
         os.environ["__TRANSACTRON_PROFILE"] = "1"
 
-    if item.config.getoption("--transactron-evlog", False):  # type: ignore
+    if item.config.getoption("--transactron-evlog", False):
         os.environ["__TRANSACTRON_EVLOG"] = "1"
 
     log_filter = item.config.getoption("--transactron-log-filter")
