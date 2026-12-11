@@ -31,7 +31,7 @@ license-files = [ "LICENSE" ]
 [project.optional-dependencies]
 testing = [
     "pytest >= 8.0.0, < 10.0",
-    "hypothesis <= 6.99.6, < 6.153",
+    "hypothesis >= 6.99.6, < 6.174",
 ]
 
 [dependency-groups]
@@ -41,10 +41,10 @@ lint = [
     "pre-commit == 2.16.0",
 ]
 test = [
-    "pytest == 8.0.0",
+    "pytest == 9.2.0",
     "pytest-xdist == 3.5.0",
     "pytest-cov == 7.1.0",
-    "hypothesis == 6.99.6",
+    "hypothesis == 6.173.0",
 ]
 docs = [
     "Sphinx == 9.1.0",
@@ -117,9 +117,9 @@ ignore-names = ["OneHotCase", "OneHotSwitch", "OneHotSwitchDynamic"]
 "transactron/cmd/**" = ["T20"]
 "transactron/core/manager.py" = ["T20"]
 
-[tool.pytest.ini_options]
-minversion = "7.2.2"
-testpaths = "test"
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["test"]
 norecursedirs = ['*.egg', '.*', 'build', 'dist', 'venv', '__traces__', '__pycache__']
 filterwarnings = [
     "ignore:cannot collect test class 'TestbenchContext':pytest.PytestCollectionWarning",
