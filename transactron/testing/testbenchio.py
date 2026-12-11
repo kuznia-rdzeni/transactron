@@ -143,6 +143,10 @@ class TestbenchIO(Elaboratable):
     method mocking (with `Adapter`).
 
     Can be automatically created by `SimpleTestCircuit`.
+
+    Test writers should prefer using `call`, `call_try`, `call_must`
+    and `CallTrigger` for method calling, and `def_method_mock` for method
+    mocking.
     """
 
     def __init__(self, adapter: AdapterBase):
@@ -277,6 +281,18 @@ class TestbenchIO(Elaboratable):
     # Operations for AdapterTrans
 
     def call_init(self, sim: SimulatorContext, data={}, /, **kwdata) -> None:
+        """Starts a method call.
+
+        Low-level function, use only when necessary.
+
+        Equivalent to `enable` and `set_inputs`. Does not advance the
+        simulation time. Call stays enabled until changed explicitly
+        (e.g. using `disable` or `call_do`).
+
+        See Also
+        --------
+        call: Performs a method call.
+        """
         if data and kwdata:
             raise TypeError("call_init() takes either a single dict or keyword arguments")
         if not data:
@@ -285,17 +301,67 @@ class TestbenchIO(Elaboratable):
         self.set_inputs(sim, data)
 
     def get_call_result(self, sim: TestbenchContext) -> MethodData | None:
+        """Gets the result of a method call in the current clock cycle.
+
+        Low-level function, use only when necessary.
+
+        Does not advance the simulation time.
+
+        Parameters
+        ----------
+        sim: SimulatorContext
+            Simulator context.
+
+        Returns
+        -------
+        MethodData | None
+            The call result, or `None` if the method was not called.
+        """
         if self.get_done(sim):
             return self.get_outputs(sim)
         return None
 
     async def call_result(self, sim: SimulatorContext) -> MethodData | None:
+        """Samples the result of a method call on the next clock edge.
+
+        Low-level function, use only when necessary.
+
+        The adapter is not disabled afterwards.
+
+        Parameters
+        ----------
+        sim: SimulatorContext
+            Simulator context.
+
+        Returns
+        -------
+        MethodData | None
+            The call result, or `None` if the method was not called.
+        """
         *_, data, done = await self.sample_outputs_done(sim)
         if done:
             return data
         return None
 
     async def call_do(self, sim: SimulatorContext) -> MethodData:
+        """Waits until a method call is performed and finishes it.
+
+        Low-level function, use only when necessary.
+
+        Waits for the first clock edge at which the call is performed, then
+        disables the adapter. Requires the call to be started first, usually
+        with `call_init`.
+
+        Parameters
+        ----------
+        sim: SimulatorContext
+            Simulator context.
+
+        Returns
+        -------
+        MethodData
+            The call result.
+        """
         *_, outputs = await self.sample_outputs_until_done(sim)
         self.disable(sim)
         return outputs
@@ -313,7 +379,7 @@ class TestbenchIO(Elaboratable):
         Returns
         -------
         MethodData | None
-            The call result.
+            The call result, or `None` if the method was not called.
         """
         return (await CallTrigger(sim).call(self, data, **kwdata))[0]
 
@@ -346,7 +412,7 @@ class TestbenchIO(Elaboratable):
         -----
         Equivalent to `call_init` followed by `call_do`.
 
-        Typically used with `Adapter`. If used with `AdapterTrans`,
+        Typically used with `AdapterTrans`. If used with `Adapter`,
         provides a single output for the mocked method and returns
         the input for that call.
 
