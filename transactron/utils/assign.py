@@ -18,6 +18,17 @@ __all__ = [
 
 
 class AssignType(Enum):
+    """Select fields for a structured assignment with `assign`.
+
+    `RHS` (the default) copies every source field, allowing extra fields
+    in the destination. `LHS` fills every destination field, allowing
+    extra fields in the source. `ALL` requires identical field sets.
+    `COMMON` selects their intersection; if either side has fields but
+    none are shared, `assign` raises `ValueError`.
+
+    The same policy applies recursively to nested structures.
+    """
+
     COMMON = 1
     LHS = 2
     RHS = 3
@@ -71,7 +82,7 @@ def assign(
     mismatching fields or bit widths, error is raised.
 
     When both `lhs` and `rhs` are field-containing, `assign` generates
-    assignment statements according to the value of the `field` parameter.
+    assignment statements according to the value of the `fields` parameter.
     If either of `lhs` or `rhs` is not field-containing, `assign` checks for
     the same bit width and generates a single assignment statement.
 

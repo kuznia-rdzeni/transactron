@@ -149,6 +149,18 @@ class DependencyManager:
 
 
 class DependencyContext:
+    """Make a dependency manager available inside a `with` block.
+
+    `DependencyContext.get()` returns the innermost active manager.
+    Leaving a nested context restores the previous manager, even if
+    the block raises an exception.
+
+    Parameters
+    ----------
+    manager : DependencyManager
+        Manager to use for the duration of the block.
+    """
+
     stack: ClassVar[list[DependencyManager]] = []
 
     def __init__(self, manager: DependencyManager):
@@ -164,6 +176,13 @@ class DependencyContext:
 
     @classmethod
     def get(cls) -> DependencyManager:
+        """Return the active dependency manager.
+
+        Raises
+        ------
+        RuntimeError
+            If no dependency context is active.
+        """
         if not cls.stack:
             raise RuntimeError("DependencyContext stack is empty")
         return cls.stack[-1]
