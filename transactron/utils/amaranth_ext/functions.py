@@ -60,7 +60,7 @@ def mod_incr(value: ValueLike, mod: int) -> Value:
         The modulus. Must be positive.
     """
     assert mod > 0
-    value = Value.cast(value)
+    value = Value.cast(value)[: ceil_log2(mod)]
     if not (mod & (mod - 1)):
         return (value + 1) & (mod - 1)
     return Mux(value == mod - 1, 0, value + 1)
@@ -90,8 +90,8 @@ def mod_add(value: ValueLike, mod: int, incr: ValueLike, max_incr: int) -> Value
     assert mod > 0
     assert max_incr >= 0
     assert max_incr <= mod
-    value = Value.cast(value)
-    incr = Value.cast(incr)
+    value = Value.cast(value)[: ceil_log2(mod)]
+    incr = Value.cast(incr)[: bits_for(max_incr)]
     if not (mod & (mod - 1)):
         return (value + incr) & (mod - 1)
     res = value + incr
@@ -176,6 +176,7 @@ def rotate_right(value: Value, shift: ValueLike) -> Value:
     """
     if isinstance(shift, int):
         return value.rotate_right(shift)
+    shift = Value.cast(shift)[: ceil_log2(len(value))]
     return (value.replicate(2) >> shift)[: len(value)]
 
 
@@ -191,6 +192,7 @@ def rotate_left(value: Value, shift: ValueLike) -> Value:
     """
     if isinstance(shift, int):
         return value.rotate_left(shift)
+    shift = Value.cast(shift)[: ceil_log2(len(value))]
     return (value.replicate(2) << shift)[len(value) :][: len(value)]
 
 
@@ -218,8 +220,8 @@ def cyclic_mask(bits: int, start: ValueLike, end: ValueLike):
     position, including both ends. If ``end`` value is less than ``start``,
     the mask wraps around.
     """
-    start = Value.cast(start).as_unsigned()
-    end = Value.cast(end).as_unsigned()
+    start = Value.cast(start)[: ceil_log2(bits)]
+    end = Value.cast(end)[: ceil_log2(bits)]
 
     ge_start = (C(~0, bits) << start)[:bits]
     gt_end = (C(~1, bits) << end)[:bits]

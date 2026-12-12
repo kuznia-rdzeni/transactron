@@ -40,6 +40,13 @@ class MemoryBank(Elaboratable):
     `1` in mask means that appropriate part should be written.
     """
 
+    clear: Provided[Method]
+    """Clears pending reads.
+
+    Responses to all read requests issued before or simultaneously with `clear` are discarded.
+    Writes are not affected.
+    """
+
     def __init__(
         self,
         *,
@@ -107,6 +114,7 @@ class MemoryBank(Elaboratable):
             for _ in range(read_ports)
         ]
         self.write = Methods(write_ports, i=self.writes_layout, src_loc=self.src_loc)
+        self.clear = Method(src_loc=self.src_loc)
 
     def elaborate(self, platform) -> TModule:
         m = TModule()
@@ -208,6 +216,13 @@ class MemoryBank(Elaboratable):
                 m.d.comb += write_port[i].en.eq(1)
             else:
                 m.d.comb += write_port[i].en.eq(arg.mask)
+
+        # Defined last, so that it takes priority over `request`.
+        @def_method(m, self.clear, nonexclusive=True)
+        def _():
+            for i in range(self.reads_ports):
+                m.d.sync += read_output_addr[i].data_eq(None)
+                m.d.sync += overflow_addr[i].data_eq(None)
 
         return m
 

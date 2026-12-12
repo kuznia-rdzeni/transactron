@@ -157,8 +157,7 @@ class TestStreamSource(TestCaseWithSimulator):
             # Consumer becomes ready, and we write at the same time
             # This should work because buffer is emptied in the same cycle
             sim.set(source.o.ready, 1)
-            result = await m.write.call_try(sim, data=20)
-            assert result is not None, "Write should succeed when buffer is being emptied"
+            await m.write.call_must(sim, data=20)
 
             # After the tick, the second write should have completed
             # Stream should still be valid but ready should be deasserted (next value is here)
