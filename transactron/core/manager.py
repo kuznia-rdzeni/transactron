@@ -343,7 +343,7 @@ class TransactionManager(Elaboratable):
             return bdds.true
         calls = method_map.info_by_call[(transaction, MBody(elem))]
         assert calls
-        if not all(call.conditional for call in calls):
+        if any(not call.conditional for call in calls):
             return bdds.true
         condition = bdds.false
         for call in calls:
@@ -372,9 +372,9 @@ class TransactionManager(Elaboratable):
             if path1.exclusive_with(path2):
                 care &= ~(var1 & var2)
             if path1.is_prefix(path2):
-                care &= ~var2 | var1
+                care &= var2.implies(var1)
             if path2.is_prefix(path1):
-                care &= ~var1 | var2
+                care &= var1.implies(var2)
         return care
 
     @staticmethod
@@ -402,10 +402,9 @@ class TransactionManager(Elaboratable):
         activations = dict.fromkeys(group, care.manager.true)
         while True:
             new_activations = dict[TBody, Bdd]()
-            for transaction in group:
-                activation = activations[transaction]
+            for transaction, activation in activations.items():
                 for cond, other, other_cond in constraints[transaction]:
-                    activation &= ~cond | (activations[other] & other_cond)
+                    activation &= cond.implies(activations[other] & other_cond)
                 new_activations[transaction] = activation
             if new_activations == activations:
                 break
@@ -421,9 +420,8 @@ class TransactionManager(Elaboratable):
 
         return activations
 
-    @classmethod
+    @staticmethod
     def _activations(
-        cls,
         method_map: MethodMap,
         bdds: BddManager,
         edge_ends: Iterable[SimultaneityEdgeEnds],
@@ -431,8 +429,10 @@ class TransactionManager(Elaboratable):
     ) -> dict[TBody, Bdd]:
         """Computes the activations of transactions in merged groups, see `_group_activations`."""
         edge_ends = list(edge_ends)
-        side_conditions = {end: cls._side_condition(method_map, bdds, *end) for ends in edge_ends for end in ends}
-        care = cls._enable_care_set(
+        side_conditions = {
+            end: TransactionManager._side_condition(method_map, bdds, *end) for ends in edge_ends for end in ends
+        }
+        care = TransactionManager._enable_care_set(
             bdds,
             chain.from_iterable(
                 method_map.info_by_call[(tr, MBody(elem))]
@@ -445,12 +445,11 @@ class TransactionManager(Elaboratable):
         ]
         activations = dict[TBody, Bdd]()
         for group in groups:
-            activations |= cls._group_activations(care, group, edges)
+            activations |= TransactionManager._group_activations(care, group, edges)
         return activations
 
-    @classmethod
+    @staticmethod
     def _activation_enables(
-        cls,
         m: TModule,
         method_map: MethodMap,
         edge_ends: Iterable[SimultaneityEdgeEnds],
@@ -463,7 +462,7 @@ class TransactionManager(Elaboratable):
         bdds = BddManager(dynamic_reordering=True)
         activations = {
             transaction: activation
-            for transaction, activation in cls._activations(method_map, bdds, edge_ends, groups).items()
+            for transaction, activation in TransactionManager._activations(method_map, bdds, edge_ends, groups).items()
             if not activation.is_true
         }
         if not activations:
