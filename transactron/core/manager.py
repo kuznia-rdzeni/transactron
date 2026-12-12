@@ -378,16 +378,16 @@ class TransactionManager(Elaboratable):
         return care
 
     @staticmethod
-    def _group_activations(
+    def _group_enables(
         care: Bdd,
         group: frozenset[TBody],
         edges: Iterable[tuple[TBody, Bdd, TBody, Bdd]],
     ) -> dict[TBody, Bdd]:
-        """Computes which transactions in a merged group are activated.
+        """Computes when the transactions in a merged group are enabled.
 
         For every simultaneity edge between transactions `tr1` and `tr2`,
-        whose ends run under conditions `cond1` and `cond2`, the activations
-        must satisfy `(a1 & cond1) == (a2 & cond2)`. The greatest solution
+        whose ends run under conditions `cond1` and `cond2`, the enables
+        must satisfy `(e1 & cond1) == (e2 & cond2)`. The greatest solution
         is computed. It is simplified using the care set `care`, which holds
         for all values the conditions can take, so it is exact only where
         `care` holds.
@@ -398,36 +398,36 @@ class TransactionManager(Elaboratable):
                 constraints[tr1].append((cond1, tr2, cond2))
                 constraints[tr2].append((cond2, tr1, cond1))
 
-        # fixpoint iteration, starting from all transactions activated
-        activations = dict.fromkeys(group, care.manager.true)
+        # fixpoint iteration, starting from all transactions enabled
+        enables = dict.fromkeys(group, care.manager.true)
         while True:
-            new_activations = dict[TBody, Bdd]()
-            for transaction, activation in activations.items():
+            new_enables = dict[TBody, Bdd]()
+            for transaction, enable in enables.items():
                 for cond, other, other_cond in constraints[transaction]:
-                    activation &= cond.implies(activations[other] & other_cond)
-                new_activations[transaction] = activation
-            if new_activations == activations:
+                    enable &= cond.implies(enables[other] & other_cond)
+                new_enables[transaction] = enable
+            if new_enables == enables:
                 break
-            activations = new_activations
+            enables = new_enables
 
-        for transaction, activation in activations.items():
+        for transaction, enable in enables.items():
             # restricting with variables outside of the support can add them to the result
-            support = set(activation.support)
+            support = set(enable.support)
             local_care = care.exists(*(var for var in care.support if var not in support))
-            restricted = activation.restrict(local_care)
-            if restricted.size < activation.size:
-                activations[transaction] = restricted
+            restricted = enable.restrict(local_care)
+            if restricted.size < enable.size:
+                enables[transaction] = restricted
 
-        return activations
+        return enables
 
     @staticmethod
-    def _activations(
+    def _merged_enables(
         method_map: MethodMap,
         bdds: BddManager,
         edge_ends: Iterable[SimultaneityEdgeEnds],
         groups: Iterable[frozenset[TBody]],
     ) -> dict[TBody, Bdd]:
-        """Computes the activations of transactions in merged groups, see `_group_activations`."""
+        """Computes the enables of transactions in merged groups, see `_group_enables`."""
         edge_ends = list(edge_ends)
         side_conditions = {
             end: TransactionManager._side_condition(method_map, bdds, *end) for ends in edge_ends for end in ends
@@ -443,37 +443,37 @@ class TransactionManager(Elaboratable):
         edges = [
             (end1[0], side_conditions[end1], end2[0], side_conditions[end2]) for end1, end2 in edge_ends if end1 != end2
         ]
-        activations = dict[TBody, Bdd]()
+        enables = dict[TBody, Bdd]()
         for group in groups:
-            activations |= TransactionManager._group_activations(care, group, edges)
-        return activations
+            enables |= TransactionManager._group_enables(care, group, edges)
+        return enables
 
     @staticmethod
-    def _activation_enables(
+    def _merged_enable_circuit(
         m: TModule,
         method_map: MethodMap,
         edge_ends: Iterable[SimultaneityEdgeEnds],
         groups: Iterable[frozenset[TBody]],
     ) -> dict[TBody, Value]:
-        """Generates a circuit computing the activations of transactions in merged groups.
+        """Generates a circuit computing the enables of transactions in merged groups.
 
-        Transactions which are always activated are omitted.
+        Transactions which are always enabled are omitted.
         """
         bdds = BddManager(dynamic_reordering=True)
-        activations = {
-            transaction: activation
-            for transaction, activation in TransactionManager._activations(method_map, bdds, edge_ends, groups).items()
-            if not activation.is_true
+        enables = {
+            transaction: enable
+            for transaction, enable in TransactionManager._merged_enables(method_map, bdds, edge_ends, groups).items()
+            if not enable.is_true
         }
-        if not activations:
+        if not enables:
             return {}
-        # BDDs used in the computation are gone, so only the size of the activations is reduced
+        # BDDs used in the computation are gone, so only the size of the enables is reduced
         bdds.reorder()
-        ordered = sorted(activations, key=lambda transaction: transaction.name)
+        ordered = sorted(enables, key=lambda transaction: transaction.name)
         # transaction names need not be valid attribute names
-        names = [re.sub(r"\W", "_", f"active{i}_{transaction.name}") for i, transaction in enumerate(ordered)]
-        network = BddNetwork(**{name: activations[transaction] for name, transaction in zip(names, ordered)})
-        m.submodules.activations = network
+        names = [re.sub(r"\W", "_", f"enable{i}_{transaction.name}") for i, transaction in enumerate(ordered)]
+        network = BddNetwork(**{name: enables[transaction] for name, transaction in zip(names, ordered)})
+        m.submodules.enables = network
         return {transaction: getattr(network, name) for name, transaction in zip(names, ordered)}
 
     def _simultaneous(self):
@@ -561,8 +561,8 @@ class TransactionManager(Elaboratable):
             methods[transaction] = method
             self.methods.append(method)
 
-        # step 5: compute activations of transactions in groups
-        enables = self._activation_enables(m, method_map, edge_ends.values(), final_simultaneous)
+        # step 5: compute enables of transactions in groups
+        enables = self._merged_enable_circuit(m, method_map, edge_ends.values(), final_simultaneous)
 
         # step 6: construct merged transactions
         with DependencyContext(DependencyManager()):

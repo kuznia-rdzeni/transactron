@@ -135,7 +135,7 @@ class Bdd:
 
     BDDs are created by a `BddManager`. Unlike Amaranth values, `==` compares
     the functions and returns a `bool`; equivalent functions are equal and have
-    equal hashes.
+    equal hashes. Likewise, `<=` decides if one function implies the other.
     """
 
     __slots__ = ("_f", "manager")
@@ -167,6 +167,11 @@ class Bdd:
     def __invert__(self) -> "Bdd":
         return Bdd(self.manager, ~self._f)
 
+    def implies(self, other: "Bdd | bool") -> "Bdd":
+        """Returns the implication from this function to `other`."""
+        other_f = self.manager._wrap(other)
+        return Bdd(self.manager, ~self._f | other_f)
+
     def ite(self, then: "Bdd | bool", else_: "Bdd | bool") -> "Bdd":
         """Returns `then` where this function is true, `else_` otherwise."""
         manager = self.manager
@@ -177,6 +182,18 @@ class Bdd:
         if not isinstance(other, Bdd):
             return NotImplemented
         return self.manager is other.manager and self._f == other._f
+
+    def __le__(self, other: "Bdd | bool") -> bool:
+        return self._f <= self.manager._wrap(other)
+
+    def __lt__(self, other: "Bdd | bool") -> bool:
+        return self._f < self.manager._wrap(other)
+
+    def __ge__(self, other: "Bdd | bool") -> bool:
+        return self.manager._wrap(other) <= self._f
+
+    def __gt__(self, other: "Bdd | bool") -> bool:
+        return self.manager._wrap(other) < self._f
 
     def __hash__(self) -> int:
         return hash(self._f)
@@ -194,11 +211,6 @@ class Bdd:
     @property
     def is_false(self) -> bool:
         return self._f == self.manager._bdd.false
-
-    def implies(self, other: "Bdd | bool") -> bool:
-        """Decides if `other` is true wherever this function is true."""
-        other_f = self.manager._wrap(other)
-        return self._f <= other_f
 
     @property
     def size(self) -> int:

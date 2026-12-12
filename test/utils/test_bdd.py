@@ -98,7 +98,12 @@ class TestBdd:
 
         assert truth_table(f, variables) == [ff(a) for a in assignments(5)]
         assert truth_table(g, variables) == [fg(a) for a in assignments(5)]
-        assert f.implies(g) == all(fg(a) for a in assignments(5) if ff(a))
+        assert (f <= g) == all(fg(a) for a in assignments(5) if ff(a))
+        assert (f < g) == (f <= g and f != g)
+        assert (f >= g) == (g <= f)
+        assert (f > g) == (g < f)
+        assert (True <= f) == f.is_true
+        assert (f <= False) == f.is_false
         assert f.is_false == (not any(ff(a) for a in assignments(5)))
         assert f.is_true == all(ff(a) for a in assignments(5))
 
@@ -137,6 +142,7 @@ class TestBdd:
             (~(f & g), ~f | ~g),
             (f ^ g ^ g, f),
             (f.ite(g, h), (f & g) | (~f & h)),
+            (f.implies(g), ~f | g),
         ]:
             assert x == y
             assert hash(x) == hash(y)

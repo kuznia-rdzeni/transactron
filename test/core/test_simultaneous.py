@@ -271,7 +271,7 @@ GRAPHS: dict[str, tuple[int, list[SimultaneityEdge]]] = {
             (2, 3, False, True),
         ],
     ),
-    # a deactivation of T0 by T5 reaches T4 the long way around the cycle
+    # disabling T0 because of T5 reaches T4 the long way around the cycle
     "cycle": (
         6,
         [
@@ -408,9 +408,9 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
         transactions, edges = GRAPHS[graph]
         dut = SimultaneityGraphTestCircuit(transactions, edges, structure, via_method)
 
-        def valid(activations: tuple[int, ...], conds: list[int]) -> bool:
+        def valid(enables: tuple[int, ...], conds: list[int]) -> bool:
             return all(
-                (activations[tr1] and cond1) == (activations[tr2] and cond2)
+                (enables[tr1] and cond1) == (enables[tr2] and cond2)
                 for (tr1, tr2, _, _), cond1, cond2 in zip(edges, conds[::2], conds[1::2])
             )
 
@@ -420,18 +420,18 @@ class TestSimultaneityGraph(TestCaseWithSimulator):
                 conds = dut.call_conditions(cond_values)
 
                 # the greatest solution is the union of all solutions
-                activations = [0] * transactions
+                enables = [0] * transactions
                 for candidate in product([0, 1], repeat=transactions):
                     if valid(candidate, conds):
-                        activations = [a | c for a, c in zip(activations, candidate)]
-                call_activations = [activations[tr] for tr1, tr2, _, _ in edges for tr in (tr1, tr2)]
-                call_runs = [a and cond for a, cond in zip(call_activations, conds)]
+                        enables = [a | c for a, c in zip(enables, candidate)]
+                call_enables = [enables[tr] for tr1, tr2, _, _ in edges for tr in (tr1, tr2)]
+                call_runs = [a and cond for a, cond in zip(call_enables, conds)]
 
                 # all transactions form one group, which runs only if all are ready
                 for unready in [None, *range(transactions)]:
                     sim.set(dut.ready, Cat(i != unready for i in range(transactions)))
                     group = unready is None
-                    assert sim.get(dut.runs) == (Const.cast(Cat(activations)).value if group else 0)
+                    assert sim.get(dut.runs) == (Const.cast(Cat(enables)).value if group else 0)
                     assert sim.get(dut.call_runs) == (Const.cast(Cat(call_runs)).value if group else 0)
                     await sim.tick()
 
@@ -453,7 +453,7 @@ class TestExclusiveCallsSimplify:
                 TransactronContextElaboratable(SimultaneityGraphTestCircuit(*GRAPHS["multi"], structure)), None
             )
 
-        # the activations are the same functions of the call enables, but exclusivity of the enables
+        # the transaction enables are the same functions of the call enables, but exclusivity of the enables
         # is known for "elif" and allows to simplify them
         elif_size, independent_size = sizes
         assert elif_size < independent_size
