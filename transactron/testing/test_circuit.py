@@ -58,6 +58,22 @@ def transform_methods_to_testbenchios(
 
 
 class SimpleTestCircuit[T: HasElaborate](Elaboratable):
+    """Wrap a design under test so a testbench can access its methods.
+
+    The wrapper exposes the interface members found by `interface_members`
+    under their original names. Each method becomes a `TestbenchIO`:
+    call a provided method from the testbench, or supply a mock for a
+    required method with `def_method_mock`. Nested interfaces, sequences
+    and mappings retain their attribute or index access.
+
+    Parameters
+    ----------
+    dut : HasElaborate
+        Design to elaborate alongside the testbench adapters.
+    exclude : iterable of str, optional
+        Top-level interface names for which no adapters should be created.
+    """
+
     def __init__(self, dut: T, *, exclude: Iterable[str] = ()):
         self._dut = dut
         self._io: dict[str, NestedCollection[TestbenchIO]] = {}

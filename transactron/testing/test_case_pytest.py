@@ -6,6 +6,25 @@ __all__ = ["TestCaseWithSimulator"]
 
 
 class TestCaseWithSimulator(TestCaseWithSimulatorBase):
+    """Base class for pytest tests that run Transactron simulations.
+
+    An autouse fixture sets up a dependency context for the test. Each
+    Hypothesis example gets its own context, even though pytest reuses
+    the test instance.
+
+    Define mocks before entering `run_simulation`. It discovers decorated
+    mocks on the test instance and in the caller's local variables.
+    Register testbenches inside the block; the simulation runs when the
+    block exits normally.
+
+    Examples
+    --------
+    Given a circuit `dut` and an asynchronous testbench `self.process`::
+
+        with self.run_simulation(dut) as sim:
+            sim.add_testbench(self.process)
+    """
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         for attr in list(vars(cls).values()):

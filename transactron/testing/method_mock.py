@@ -15,6 +15,29 @@ __all__ = ["MethodMock", "def_method_mock", "def_method_mocks"]
 
 
 class MethodMock:
+    """Simulate a method through a testbench adapter.
+
+    Usually created with `def_method_mock`. The mock function can run
+    several times in one cycle as its inputs change. Return the result
+    directly, but defer state updates and assertions with `MethodMock.effect`
+    so they run only for a completed call.
+
+    Parameters
+    ----------
+    adapter : AdapterBase
+        Adapter connecting the mock to the circuit.
+    function : callable
+        Compute the values to drive on the adapter's data input.
+    validate_arguments : callable, optional
+        Decide whether to accept the arguments. Only supported by `Adapter`.
+    enable : callable, optional
+        Decide whether to enable the mock for the cycle. Defaults to true.
+    delay : float, optional
+        Simulation delay after applying effects and before updating enable.
+    **kwargs
+        Additional method body parameters passed to `Adapter`.
+    """
+
     def __init__(
         self,
         adapter: AdapterBase,
@@ -42,6 +65,12 @@ class MethodMock:
 
     @staticmethod
     def effect(effect: Callable[[], None]):
+        """Queue a zero-argument callback while evaluating a mock.
+
+        Each evaluation replaces the previous list of callbacks. Only
+        the callbacks from the final evaluation run if the adapter's
+        `done` signal is asserted at the clock edge.
+        """
         assert MethodMock._current_mock is not None
         MethodMock._current_mock._effects.append(effect)
 
