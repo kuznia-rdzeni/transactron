@@ -187,22 +187,21 @@ class CtrlPathBuilder:
 
 
 class TModule(ModuleLike, Elaboratable):
-    """Extended Amaranth module for use with transactions.
+    """Amaranth module with separate combinational domains for transactions.
 
-    It includes three different combinational domains:
+    Choose a domain according to the conditions that should guard the
+    assignment. For example, inside an `m.If` nested in a transaction:
 
-    * `comb` domain, works like the `comb` domain in plain Amaranth modules.
-      Statements in `comb` are guarded by every condition, including
-      `AvoidedIf`. This means they are guarded by transaction and method
-      bodies: they don't execute if the given transaction/method is not run.
-    * `av_comb` is guarded by all conditions except `AvoidedIf`. This means
-      they are not guarded by transaction and method bodies. This allows to
-      reduce the amount of useless multplexers due to transaction use, while
-      still allowing the use of conditions in transaction/method bodies.
-    * `top_comb` is unguarded: statements added to this domain always
-      execute. It can be used to reduce combinational path length due to
-      multplexers while keeping related combinational and synchronous
-      statements together.
+    * `m.d.comb` requires both the transaction to run and the condition
+      to hold.
+    * `m.d.av_comb` requires only the condition. It ignores `AvoidedIf`
+      guards, including the run guards of transaction and method bodies.
+    * `m.d.top_comb` ignores both guards. The assignment is unconditional,
+      as if it were outside all enclosing control flow.
+
+    Use the latter two domains to avoid unnecessary multiplexers when
+    the result can be computed independently of the omitted guards.
+    Drive each signal from a single domain.
     """
 
     __next_uid = 0
