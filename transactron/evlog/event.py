@@ -1,7 +1,7 @@
 import enum
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields
-from typing import Annotated, Any, ClassVar, Self, TypeVar, dataclass_transform, get_args, get_origin, get_type_hints
+from typing import Annotated, Any, ClassVar, Self, dataclass_transform, get_args, get_origin, get_type_hints
 
 
 __all__ = ["Event", "Static", "event", "get_event_class"]
@@ -124,11 +124,8 @@ def get_event_class(name: str) -> type[Event]:
     return _event_registry[name]
 
 
-_T = TypeVar("_T", bound=type[Event])
-
-
 @dataclass_transform(eq_default=True)
-def event(name: str) -> Callable[[_T], _T]:
+def event[T: type[Event]](name: str) -> Callable[[T], T]:
     """Class decorator declaring a new event type.
 
     The decorated class must subclass `Event`. It is converted to a dataclass
@@ -142,7 +139,7 @@ def event(name: str) -> Callable[[_T], _T]:
         when a log is decoded.
     """
 
-    def decorator(cls: _T) -> _T:
+    def decorator(cls: T) -> T:
         if not (isinstance(cls, type) and issubclass(cls, Event)):  # pyright: ignore[reportUnnecessaryIsInstance]
             raise TypeError(f"Class '{cls.__name__}' decorated with @event must subclass Event")
         if name in _event_registry:

@@ -179,7 +179,8 @@ def shrinkable_constants(n: int) -> SearchStrategy[int]:
     SearchStrategy[int]
         The constructed strategy.
     """
-    return st.integers(min_value=0, max_value=100 * n).map(lambda x: min(x, n))
+    k = max(1, min(n, 32))
+    return st.integers(min_value=0, max_value=100 * k).map(lambda x: min(x * n // k, n))
 
 
 @st.composite
