@@ -15,6 +15,20 @@ __all__ = [
 
 
 class AdapterBase(Component):
+    """Base class for adapters.
+
+    Adapters allow to control Transactron methods using plain Amaranth
+    signals. There are two kinds of adapters:
+
+    * `AdapterTrans` controls an existing method using a new transaction.
+      Typically used for calling methods from testbenches.
+    * `Adapter` provides an implementation for a declared, undefined method.
+      Typically used for defining mocks in testbenches.
+
+    For testbench usage, adapters are usually combined with `TestbenchIO`,
+    which can be automatically created using `SimpleTestCircuit`.
+    """
+
     data_in: MethodStruct
     data_out: MethodStruct
     en: Signal
