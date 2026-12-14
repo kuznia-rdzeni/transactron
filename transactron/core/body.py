@@ -40,6 +40,8 @@ class Body(TransactionBase["Body"]):
     def_order: int
     stack: ClassVar[list["Body"]] = []
     ctrl_path: CtrlPath = CtrlPath(-1, ())
+    parent: Optional["Body"] = None
+    """The body in which this body is defined (e.g. by `condition`), if any."""
     method_calls: defaultdict["Method", list[tuple[CtrlPath, MethodStruct, Value]]]
 
     def __init__(
@@ -92,7 +94,7 @@ class Body(TransactionBase["Body"]):
     def context(self, m: TModule) -> Iterator["Body"]:
         self.ctrl_path = m.ctrl_path
 
-        parent = Body.peek()
+        parent = self.parent = Body.peek()
         if parent is not None:
             parent.schedule_before(self, ready_dependent=True)
 

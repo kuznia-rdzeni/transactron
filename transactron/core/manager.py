@@ -9,7 +9,6 @@ import networkx
 
 from transactron.utils import *
 from transactron.utils.transactron_helpers import _graph_ccs
-from transactron.graph import OwnershipGraph, Direction
 
 from .transaction_base import Priority, Relation, RelationBase
 from .body import Body, TBody, MBody
@@ -582,23 +581,6 @@ class TransactionManager(Elaboratable):
             for m in ms:
                 print(f"\t\t{m.owned_name}: {m.src_loc[0]}:{m.src_loc[1]}")
             print("")
-
-    def visual_graph(self, fragment):
-        graph = OwnershipGraph(fragment)
-        method_map = MethodMap(self.transactions, self.methods)
-        for method, transactions in method_map.transactions_by_method.items():
-            if len(method.data_in.as_value()) > len(method.data_out.as_value()):
-                direction = Direction.IN
-            elif method.data_in.shape().size < method.data_out.shape().size:
-                direction = Direction.OUT
-            else:
-                direction = Direction.INOUT
-            graph.insert_node(method)
-            for transaction in transactions:
-                graph.insert_node(transaction)
-                graph.insert_edge(transaction, method, direction)
-
-        return graph
 
     def debug_signals(self) -> DebugBundle:
         method_map = MethodMap(self.transactions, self.methods)
