@@ -43,6 +43,8 @@ class _TestModule(Elaboratable):
 
 
 class PysimSimulator(Simulator):
+    """Simulator for Transactron designs."""
+
     def __init__(
         self,
         module: HasElaborate,
@@ -91,6 +93,12 @@ class PysimSimulator(Simulator):
             super().run()
 
     def add_mock(self, val: MethodMock):
+        """Adds a method mock to the simulation.
+
+        Method mocks allow to provide a method implementation using Python
+        code. To create a method mock, use `def_method_mock` or
+        `def_method_mocks`.
+        """
         self.add_process(val.output_process)
         if val.validate_arguments is not None:
             self.add_process(val.validate_arguments_process)

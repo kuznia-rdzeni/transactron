@@ -18,10 +18,25 @@ __all__ = [
 
 
 class AssignType(Enum):
+    """Selects which fields are assigned by `assign`.
+
+    Used in calls of the form `assign(lhs, rhs, fields=assign_type)`.
+
+    If the selected assign type cannot be performed because of missing fields,
+    `assign` raises an exception.
+    """
+
     COMMON = 1
+    """Only common fields are assigned."""
+
     LHS = 2
+    """All fields present in left hand side are assigned."""
+
     RHS = 3
+    """All fields present in right hand side are assigned."""
+
     ALL = 4
+    """Assume both left and right hand side have the same fields."""
 
 
 type AssignFields = AssignType | Iterable[str | int] | Mapping[str | int, AssignFields]
@@ -81,6 +96,9 @@ def assign(
     - Both `lhs` and `rhs` have an explicitly defined shape (e.g. are a
       `Signal`, a field of a `View`).
 
+    The resulting assignment statements should be assigned to an Amaranth
+    control domain.
+
     Parameters
     ----------
     lhs : View or Value-castable or dict
@@ -109,7 +127,8 @@ def assign(
     Returns
     -------
     Iterable[Assign]
-        Generated assignment statements.
+        Generated assignment statements, which should be added to an Amaranth
+        control domain.
 
     Raises
     ------
