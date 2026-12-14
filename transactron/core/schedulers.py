@@ -23,12 +23,11 @@ def eager_deterministic_cc_scheduler(
 
     Parameters
     ----------
-    manager : TransactionManager
-        TransactionManager which uses this instance of scheduler for
-        arbitrating which agent should get a grant signal.
+    method_map : MethodMap
+        Information about which transactions use which methods.
     gr : TransactionGraph
         Graph of conflicts between transactions, where vertices are transactions and edges are conflicts.
-    cc : Set[Transaction]
+    cc : TransactionGraphCC
         Connected components of the graph `gr` for which scheduler
         should be generated.
     porder : PriorityOrder
@@ -57,12 +56,11 @@ def trivial_roundrobin_cc_scheduler(
 
     Parameters
     ----------
-    manager : TransactionManager
-        TransactionManager which uses this instance of scheduler for
-        arbitrating which agent should get grant signal.
+    method_map : MethodMap
+        Information about which transactions use which methods.
     gr : TransactionGraph
         Graph of conflicts between transactions, where vertices are transactions and edges are conflicts.
-    cc : Set[Transaction]
+    cc : TransactionGraphCC
         Connected components of the graph `gr` for which scheduler
         should be generated.
     porder : PriorityOrder

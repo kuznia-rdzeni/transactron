@@ -321,6 +321,34 @@ class TestMemoryBank(TestCaseWithSimulator):
             for i in range(write_ports):
                 sim.add_testbench(writer(i))
 
+    @pytest.mark.parametrize("transparent", [False, True])
+    @pytest.mark.parametrize("read_on_resp", [False, True])
+    def test_clear(self, transparent: bool, read_on_resp: bool):
+        m = SimpleTestCircuit(MemoryBank(shape=8, depth=4, transparent=transparent, read_on_resp=read_on_resp))
+
+        async def process(sim: TestbenchContext):
+            await m.write[0].call(sim, addr=0, data=1)
+            await m.write[0].call(sim, addr=1, data=2)
+
+            # fill both response buffers, so that request is not ready
+            await m.read[0].request.call(sim, addr=0)
+            await m.read[0].request.call(sim, addr=1)
+            assert await m.read[0].request.call_try(sim, addr=0) is None
+
+            # clear together with a request and a write
+            *_, clear_res = (
+                await CallTrigger(sim).call(m.write[0], addr=2, data=3).call(m.read[0].request, addr=1).call(m.clear)
+            )
+            assert clear_res is not None
+            assert await m.read[0].response.call_try(sim) is None
+
+            # the write went through
+            await m.read[0].request.call(sim, addr=2)
+            assert (await m.read[0].response.call(sim)).data == 3
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(process)
+
 
 @dataclass(frozen=True)
 class AsyncMemoryBankConf:

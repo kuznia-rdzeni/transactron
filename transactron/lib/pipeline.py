@@ -1,7 +1,7 @@
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from inspect import Parameter, signature
-from typing import Protocol, final
+from typing import NotRequired, Protocol, TypedDict, Unpack, final
 
 from amaranth import *
 from amaranth.lib import data
@@ -16,7 +16,13 @@ from transactron.utils.amaranth_ext.data import transpose, transpose_layout
 from transactron.utils.assign import AssignArg, AssignType, assign
 from transactron.utils.transactron_helpers import get_src_loc
 
-__all__ = ["PipelineBuilder"]
+__all__ = ["PipelineBuilder", "PipelineNodeParams"]
+
+
+class PipelineNodeParams(TypedDict):
+    ready: NotRequired[ValueLike]
+    no_dependency: NotRequired[bool]
+    transpose: NotRequired[Sequence[str]]
 
 
 # ---------------------------------------------------------------------------
@@ -256,7 +262,7 @@ class PipelineBuilder(Elaboratable):
         o: MethodLayout,
         name: str | None = None,
         src_loc: int | SrcLoc = 0,
-        **kwargs,
+        **kwargs: Unpack[PipelineNodeParams],
     ) -> Method:
         """Create a new Method and add a node where the pipeline provides (defines the body of) that Method.
 
@@ -336,7 +342,7 @@ class PipelineBuilder(Elaboratable):
         i: MethodLayout | None = None,
         name: str | None = None,
         src_loc: int | SrcLoc = 0,
-        **kwargs,
+        **kwargs: Unpack[PipelineNodeParams],
     ) -> Callable:
         """Decorator that registers a function-based pipeline stage.
 

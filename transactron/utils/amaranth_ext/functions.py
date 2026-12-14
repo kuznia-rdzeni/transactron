@@ -20,6 +20,7 @@ __all__ = [
     "count_leading_zeros",
     "count_trailing_zeros",
     "cyclic_mask",
+    "cyclic_mask_count",
     "extract_lowest_set_bit",
     "generic_min_value",
     "mask_after_first_set_bit",
@@ -34,6 +35,8 @@ __all__ = [
     "one_hot_mux",
     "or_value",
     "popcount",
+    "rotate_left",
+    "rotate_right",
     "shape_of",
     "sum_value",
     "switch_value",
@@ -57,7 +60,7 @@ def mod_incr(value: ValueLike, mod: int) -> Value:
         The modulus. Must be positive.
     """
     assert mod > 0
-    value = Value.cast(value)
+    value = Value.cast(value)[: ceil_log2(mod)]
     if not (mod & (mod - 1)):
         return (value + 1) & (mod - 1)
     return Mux(value == mod - 1, 0, value + 1)
@@ -87,8 +90,8 @@ def mod_add(value: ValueLike, mod: int, incr: ValueLike, max_incr: int) -> Value
     assert mod > 0
     assert max_incr >= 0
     assert max_incr <= mod
-    value = Value.cast(value)
-    incr = Value.cast(incr)
+    value = Value.cast(value)[: ceil_log2(mod)]
+    incr = Value.cast(incr)[: bits_for(max_incr)]
     if not (mod & (mod - 1)):
         return (value + incr) & (mod - 1)
     res = value + incr
@@ -161,25 +164,69 @@ def count_leading_zeros(value: ValueLike) -> Value:
     return count_trailing_zeros(value[::-1])
 
 
+def rotate_right(value: Value, shift: ValueLike) -> Value:
+    """Computes the rotation of a signal to the right by given amount.
+
+    Parameters
+    ----------
+    value : Value
+        The input signal.
+    shift : ValueLike
+        Amount of bits to rotate by. Must be ``< len(value)``.
+    """
+    if isinstance(shift, int):
+        return value.rotate_right(shift)
+    shift = Value.cast(shift)[: ceil_log2(len(value))]
+    return (value.replicate(2) >> shift)[: len(value)]
+
+
+def rotate_left(value: Value, shift: ValueLike) -> Value:
+    """Computes the rotation of a signal to the left by given amount.
+
+    Parameters
+    ----------
+    value : Value
+        The input signal.
+    shift : ValueLike
+        Amount of bits to rotate by. Must be ``< len(value)``.
+    """
+    if isinstance(shift, int):
+        return value.rotate_left(shift)
+    shift = Value.cast(shift)[: ceil_log2(len(value))]
+    return (value.replicate(2) << shift)[len(value) :][: len(value)]
+
+
+def cyclic_mask_count(bits: int, start: ValueLike, count: ValueLike):
+    """
+    Generate ``bits`` bit-wide mask with ones from ``start`` position and ``count`` bits long
+    wrapping around if necessary.
+
+    Parameters
+    ----------
+    bits : int
+        Width of the mask.
+    start : ValueLike
+        The position of the first bit to set. Must be ``< bits``.
+    count : ValueLike
+        Count of bits to set. Must be ``<= bits``.
+    """
+    data = ~(C(~0, bits) << count)[:bits]  # mask with ``count`` ones starting from bit 0
+    return rotate_left(data, start)
+
+
 def cyclic_mask(bits: int, start: ValueLike, end: ValueLike):
     """
     Generate ``bits`` bit-wide mask with ones from ``start`` to ``end``
     position, including both ends. If ``end`` value is less than ``start``,
     the mask wraps around.
     """
-    start = Value.cast(start).as_unsigned()
-    end = Value.cast(end).as_unsigned()
+    start = Value.cast(start)[: ceil_log2(bits)]
+    end = Value.cast(end)[: ceil_log2(bits)]
 
-    # start <= end
-    length = (end - start + 1).as_unsigned()
-    mask_se = ((1 << length) - 1) << start
+    ge_start = (C(~0, bits) << start)[:bits]
+    gt_end = (C(~1, bits) << end)[:bits]
 
-    # start > end
-    left = (1 << (end + 1)) - 1
-    right = (1 << ((bits - start).as_unsigned())) - 1
-    mask_es = left | (right << start)
-
-    return Mux(start <= end, mask_se, mask_es)
+    return ge_start ^ gt_end ^ (start > end).replicate(bits)
 
 
 def shape_of(value: ValueLike) -> Shape | ShapeCastable:
