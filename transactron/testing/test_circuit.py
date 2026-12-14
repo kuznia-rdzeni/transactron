@@ -58,7 +58,36 @@ def transform_methods_to_testbenchios(
 
 
 class SimpleTestCircuit[T: HasElaborate](Elaboratable):
+    r"""Circuit wrapper for writing testbenches for Transactron components.
+
+    Creates a `TestbenchIO` and an adapter for methods in a Transactron
+    component, as listed by `interface_members`:
+
+    - For provided methods, `AdapterTrans` is created, which allows to call
+      them from a testbench.
+    - For required methods, `Adapter` is created, which allows to mock
+      the method.
+
+    For a method to be considered required, it needs to be annotated with
+    `Required`, or (when nesting) under odd number of `Required` annotations.
+    Otherwise, it's considered required.
+
+    The created `TestbenchIO` wrappers can be accessed the same way as the
+    original methods, including the nested ones. For example, a method
+    accessed with the expression `dut.foo[42].bar` gets a `TestbenchIO`
+    accessed with `SimpleTestCircuit(dut).foo[42].bar`.
+    """
+
     def __init__(self, dut: T, *, exclude: Iterable[str] = ()):
+        """
+        Parameters
+        ----------
+        dut: HasElaborate
+            Component to wrap.
+        exclude: Iterable[str], optional
+            Attribute names to be excluded from automatic `TestbenchIO`
+            generation.
+        """
         self._dut = dut
         self._io: dict[str, NestedCollection[TestbenchIO]] = {}
         self._submodules: dict[str, HasElaborate] = {}
