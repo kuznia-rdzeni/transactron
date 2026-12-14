@@ -891,84 +891,289 @@ methods were not enabled. In case we only want to focus on the cycles when one o
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.testbenchio.</span></span><span class="sig-name descname"><span class="pre">TestbenchIO</span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Elaboratable</span></code></p>
+<p>Testbench wrapper for Transactron methods.</p>
+<p>Allows to control methods from testbenches via adapter modules. Wraps
+an <cite>AdapterBase</cite> instance and exposes API for the Amaranth simulator.
+Used both for calling existing methods (with <cite>AdapterTrans</cite>) and
+method mocking (with <cite>Adapter</cite>).</p>
+<p>Can be automatically created by <cite>SimpleTestCircuit</cite>.</p>
+<p>Test writers should prefer using <cite>call</cite>, <cite>call_try</cite>, <cite>call_must</cite>
+and <cite>CallTrigger</cite> for method calling, and <cite>def_method_mock</cite> for method
+mocking.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">adapter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="transactron.lib.html#transactron.lib.adapters.AdapterBase" title="transactron.lib.adapters.AdapterBase"><span class="pre">AdapterBase</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.__init__" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>adapter: AdapterBase</strong></dt><dd><p>The adapter to wrap.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Performs a method call.</p>
+<p>Blocks until the call is performed and returns the call result.
+Control is resumed in the cycle immediately following the call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+<dt><strong>data: Any, optional</strong></dt><dd><p>Method input. Can be given as a <cite>dict</cite>. Method arguments are
+usually passed as kwargs instead.</p>
+</dd>
+<dt><strong>**kwdata: Any</strong></dt><dd><p>Named method arguments. When used, <cite>data</cite> should be omitted.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData</dt><dd><p>The call result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Equivalent to <cite>call_init</cite> followed by <cite>call_do</cite>.</p>
+<p>Typically used with <cite>AdapterTrans</cite>. If used with <cite>Adapter</cite>,
+provides a single output for the mocked method and returns
+the input for that call.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_do">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_do</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_do" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Waits until a method call is performed and finishes it.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>Waits for the first clock edge at which the call is performed, then
+disables the adapter. Requires the call to be started first, usually
+with <cite>call_init</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData</dt><dd><p>The call result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_init">
-<span class="sig-name descname"><span class="pre">call_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_init" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">call_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_init" title="Link to this definition"></a></dt>
+<dd><p>Starts a method call.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>Equivalent to <cite>enable</cite> and <cite>set_inputs</cite>. Does not advance the
+simulation time. Call stays enabled until changed explicitly
+(e.g. using <cite>disable</cite> or <cite>call_do</cite>).</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO.call" title="transactron.testing.testbenchio.TestbenchIO.call"><code class="xref py py-obj docutils literal notranslate"><span class="pre">call</span></code></a></dt><dd><p>Performs a method call.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_must">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_must</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_must" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Performs a method call in the current clock cycle.</p>
+<p>If the call cannot be performed, exception is raised.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>MethodData</dt><dd><p>The call result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO.call" title="transactron.testing.testbenchio.TestbenchIO.call"><code class="xref py py-obj docutils literal notranslate"><span class="pre">call</span></code></a></dt><dd><p>Performs a method call.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_result">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_result" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Samples the result of a method call on the next clock edge.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>The adapter is not disabled afterwards.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData | None</dt><dd><p>The call result, or <cite>None</cite> if the method was not called.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.call_try">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_try</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.call_try" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Tries to perform a method call in the current clock cycle.</p>
+<p>If the method call succeeds, the result is returned, otherwise
+returns <cite>None</cite>. Control is resumed in the following cycle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>MethodData | None</dt><dd><p>The call result, or <cite>None</cite> if the method was not called.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO.call" title="transactron.testing.testbenchio.TestbenchIO.call"><code class="xref py py-obj docutils literal notranslate"><span class="pre">call</span></code></a></dt><dd><p>Performs a method call.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.disable">
-<span class="sig-name descname"><span class="pre">disable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.disable" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">disable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.disable" title="Link to this definition"></a></dt>
+<dd><p>Clears the <cite>en</cite> signal of the adapter.</p>
+<p>Equivalent to <cite>set_enable(sim, 0)</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.done">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">done</span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.done" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">done</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.done" title="Link to this definition"></a></dt>
+<dd><p>Adapter <cite>done</cite> signal.</p>
+<p>True if method call is performed in the current clock cycle.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.enable">
-<span class="sig-name descname"><span class="pre">enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.enable" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.enable" title="Link to this definition"></a></dt>
+<dd><p>Sets the <cite>en</cite> signal of the adapter to 1.</p>
+<p>Equivalent to <cite>set_enable(sim, 1)</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.get_call_result">
 <span class="sig-name descname"><span class="pre">get_call_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.get_call_result" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Gets the result of a method call in the current clock cycle.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>Does not advance the simulation time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData | None</dt><dd><p>The call result, or <cite>None</cite> if the method was not called.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.get_done">
-<span class="sig-name descname"><span class="pre">get_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.get_done" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">get_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.get_done" title="Link to this definition"></a></dt>
+<dd><p>Gets the <cite>done</cite> signal of the adapter.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>bool</dt><dd><p>True if method call is performed in the current clock cycle.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.get_outputs">
 <span class="sig-name descname"><span class="pre">get_outputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.get_outputs" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Gets the <cite>data_out</cite> signal of the adapter.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: output of the called method.</p></li>
+<li><p>For <cite>Adapter</cite>: input of the mocked method.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData</dt><dd><p>Signal value in the current clock cycle.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.outputs">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outputs</span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.outputs" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outputs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/stdlib/data.html#amaranth.lib.data.View" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">View</span></a></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.outputs" title="Link to this definition"></a></dt>
+<dd><p>Adapter <cite>data_out</cite> signal.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: output of the called method.</p></li>
+<li><p>For <cite>Adapter</cite>: input of the mocked method.</p></li>
+</ul>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.sample_outputs">
-<span class="sig-name descname"><span class="pre">sample_outputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.sample_outputs" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">sample_outputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/simulator.html#amaranth.sim.TickTrigger" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">TickTrigger</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.sample_outputs" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.sample_outputs_done">
-<span class="sig-name descname"><span class="pre">sample_outputs_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.sample_outputs_done" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">sample_outputs_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/simulator.html#amaranth.sim.TickTrigger" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">TickTrigger</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.sample_outputs_done" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -978,13 +1183,43 @@ methods were not enabled. In case we only want to focus on the cycles when one o
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.set_enable">
-<span class="sig-name descname"><span class="pre">set_enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">en</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.set_enable" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">set_enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">en</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.set_enable" title="Link to this definition"></a></dt>
+<dd><p>Changes the <cite>en</cite> signal of the adapter.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: enables or disables the calling transaction.</p></li>
+<li><p>For <cite>Adapter</cite>: enables or disables the mocked method.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+<dt><strong>en: bool</strong></dt><dd><p>Enable value.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.testbenchio.TestbenchIO.set_inputs">
-<span class="sig-name descname"><span class="pre">set_inputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.set_inputs" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">set_inputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.testbenchio.TestbenchIO.set_inputs" title="Link to this definition"></a></dt>
+<dd><p>Sets the <cite>data_in</cite> signal of the adapter.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: input of the called method.</p></li>
+<li><p>For <cite>Adapter</cite>: output of the mocked method.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+<dt><strong>data: Any</strong></dt><dd><p>Value to be set.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 </dd></dl>
 
@@ -1579,84 +1814,289 @@ propagates through the simulated circuits.</p>
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.</span></span><span class="sig-name descname"><span class="pre">TestbenchIO</span></span><a class="headerlink" href="#transactron.testing.TestbenchIO" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Elaboratable</span></code></p>
+<p>Testbench wrapper for Transactron methods.</p>
+<p>Allows to control methods from testbenches via adapter modules. Wraps
+an <cite>AdapterBase</cite> instance and exposes API for the Amaranth simulator.
+Used both for calling existing methods (with <cite>AdapterTrans</cite>) and
+method mocking (with <cite>Adapter</cite>).</p>
+<p>Can be automatically created by <cite>SimpleTestCircuit</cite>.</p>
+<p>Test writers should prefer using <cite>call</cite>, <cite>call_try</cite>, <cite>call_must</cite>
+and <cite>CallTrigger</cite> for method calling, and <cite>def_method_mock</cite> for method
+mocking.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">adapter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="transactron.lib.html#transactron.lib.adapters.AdapterBase" title="transactron.lib.adapters.AdapterBase"><span class="pre">AdapterBase</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.__init__" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>adapter: AdapterBase</strong></dt><dd><p>The adapter to wrap.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Performs a method call.</p>
+<p>Blocks until the call is performed and returns the call result.
+Control is resumed in the cycle immediately following the call.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+<dt><strong>data: Any, optional</strong></dt><dd><p>Method input. Can be given as a <cite>dict</cite>. Method arguments are
+usually passed as kwargs instead.</p>
+</dd>
+<dt><strong>**kwdata: Any</strong></dt><dd><p>Named method arguments. When used, <cite>data</cite> should be omitted.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData</dt><dd><p>The call result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<p class="rubric">Notes</p>
+<p>Equivalent to <cite>call_init</cite> followed by <cite>call_do</cite>.</p>
+<p>Typically used with <cite>AdapterTrans</cite>. If used with <cite>Adapter</cite>,
+provides a single output for the mocked method and returns
+the input for that call.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_do">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_do</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_do" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Waits until a method call is performed and finishes it.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>Waits for the first clock edge at which the call is performed, then
+disables the adapter. Requires the call to be started first, usually
+with <cite>call_init</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData</dt><dd><p>The call result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_init">
-<span class="sig-name descname"><span class="pre">call_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_init" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">call_init</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_init" title="Link to this definition"></a></dt>
+<dd><p>Starts a method call.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>Equivalent to <cite>enable</cite> and <cite>set_inputs</cite>. Does not advance the
+simulation time. Call stays enabled until changed explicitly
+(e.g. using <cite>disable</cite> or <cite>call_do</cite>).</p>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#transactron.testing.TestbenchIO.call" title="transactron.testing.TestbenchIO.call"><code class="xref py py-obj docutils literal notranslate"><span class="pre">call</span></code></a></dt><dd><p>Performs a method call.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_must">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_must</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_must" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Performs a method call in the current clock cycle.</p>
+<p>If the call cannot be performed, exception is raised.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>MethodData</dt><dd><p>The call result.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#transactron.testing.TestbenchIO.call" title="transactron.testing.TestbenchIO.call"><code class="xref py py-obj docutils literal notranslate"><span class="pre">call</span></code></a></dt><dd><p>Performs a method call.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_result">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_result" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Samples the result of a method call on the next clock edge.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>The adapter is not disabled afterwards.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData | None</dt><dd><p>The call result, or <cite>None</cite> if the method was not called.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.call_try">
 <span class="property"><span class="k"><span class="pre">async</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">call_try</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">{}</span></span></em>, <em class="sig-param"><span class="positional-only-separator o"><abbr title="Positional-only parameter separator (PEP 570)"><span class="pre">/</span></abbr></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwdata</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.call_try" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Tries to perform a method call in the current clock cycle.</p>
+<p>If the method call succeeds, the result is returned, otherwise
+returns <cite>None</cite>. Control is resumed in the following cycle.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt>MethodData | None</dt><dd><p>The call result, or <cite>None</cite> if the method was not called.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<div class="admonition seealso">
+<p class="admonition-title">See also</p>
+<dl class="simple">
+<dt><a class="reference internal" href="#transactron.testing.TestbenchIO.call" title="transactron.testing.TestbenchIO.call"><code class="xref py py-obj docutils literal notranslate"><span class="pre">call</span></code></a></dt><dd><p>Performs a method call.</p>
+</dd>
+</dl>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.disable">
-<span class="sig-name descname"><span class="pre">disable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.disable" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">disable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.disable" title="Link to this definition"></a></dt>
+<dd><p>Clears the <cite>en</cite> signal of the adapter.</p>
+<p>Equivalent to <cite>set_enable(sim, 0)</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.done">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">done</span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.done" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">done</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a></span><a class="headerlink" href="#transactron.testing.TestbenchIO.done" title="Link to this definition"></a></dt>
+<dd><p>Adapter <cite>done</cite> signal.</p>
+<p>True if method call is performed in the current clock cycle.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.enable">
-<span class="sig-name descname"><span class="pre">enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.enable" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.enable" title="Link to this definition"></a></dt>
+<dd><p>Sets the <cite>en</cite> signal of the adapter to 1.</p>
+<p>Equivalent to <cite>set_enable(sim, 1)</cite>.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.get_call_result">
 <span class="sig-name descname"><span class="pre">get_call_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.get_call_result" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Gets the result of a method call in the current clock cycle.</p>
+<p>Low-level function, use only when necessary.</p>
+<p>Does not advance the simulation time.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData | None</dt><dd><p>The call result, or <cite>None</cite> if the method was not called.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.get_done">
-<span class="sig-name descname"><span class="pre">get_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.get_done" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">get_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.get_done" title="Link to this definition"></a></dt>
+<dd><p>Gets the <cite>done</cite> signal of the adapter.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>bool</dt><dd><p>True if method call is performed in the current clock cycle.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.get_outputs">
 <span class="sig-name descname"><span class="pre">get_outputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.TestbenchContext" title="amaranth.sim._async.TestbenchContext"><span class="pre">TestbenchContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.testing.functions.MethodData" title="transactron.testing.functions.MethodData"><span class="pre">MethodData</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.get_outputs" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Gets the <cite>data_out</cite> signal of the adapter.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: output of the called method.</p></li>
+<li><p>For <cite>Adapter</cite>: input of the mocked method.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+</dl>
+</dd>
+<dt class="field-even">Returns<span class="colon">:</span></dt>
+<dd class="field-even"><dl class="simple">
+<dt>MethodData</dt><dd><p>Signal value in the current clock cycle.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py property">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.outputs">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outputs</span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.outputs" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">outputs</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/stdlib/data.html#amaranth.lib.data.View" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">View</span></a></span><a class="headerlink" href="#transactron.testing.TestbenchIO.outputs" title="Link to this definition"></a></dt>
+<dd><p>Adapter <cite>data_out</cite> signal.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: output of the called method.</p></li>
+<li><p>For <cite>Adapter</cite>: input of the mocked method.</p></li>
+</ul>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.sample_outputs">
-<span class="sig-name descname"><span class="pre">sample_outputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.sample_outputs" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">sample_outputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/simulator.html#amaranth.sim.TickTrigger" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">TickTrigger</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.sample_outputs" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.sample_outputs_done">
-<span class="sig-name descname"><span class="pre">sample_outputs_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.sample_outputs_done" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">sample_outputs_done</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/simulator.html#amaranth.sim.TickTrigger" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">TickTrigger</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.sample_outputs_done" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -1666,13 +2106,43 @@ propagates through the simulated circuits.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.set_enable">
-<span class="sig-name descname"><span class="pre">set_enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">en</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.set_enable" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">set_enable</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">en</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.set_enable" title="Link to this definition"></a></dt>
+<dd><p>Changes the <cite>en</cite> signal of the adapter.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: enables or disables the calling transaction.</p></li>
+<li><p>For <cite>Adapter</cite>: enables or disables the mocked method.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+<dt><strong>en: bool</strong></dt><dd><p>Enable value.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.TestbenchIO.set_inputs">
-<span class="sig-name descname"><span class="pre">set_inputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.TestbenchIO.set_inputs" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<span class="sig-name descname"><span class="pre">set_inputs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">sim</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.SimulatorContext" title="amaranth.sim._async.SimulatorContext"><span class="pre">SimulatorContext</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">data</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.testing.TestbenchIO.set_inputs" title="Link to this definition"></a></dt>
+<dd><p>Sets the <cite>data_in</cite> signal of the adapter.</p>
+<ul class="simple">
+<li><p>For <cite>AdapterTrans</cite>: input of the called method.</p></li>
+<li><p>For <cite>Adapter</cite>: output of the mocked method.</p></li>
+</ul>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>sim: SimulatorContext</strong></dt><dd><p>Simulator context.</p>
+</dd>
+<dt><strong>data: Any</strong></dt><dd><p>Value to be set.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 </dd></dl>
 
@@ -1802,7 +2272,7 @@ between different mocks and testbench processes.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 08:10 2026-12-12.
+      <span class="lastupdated">Last updated on 08:43 2026-12-14.
       </span></p>
   </div>
 

@@ -611,6 +611,17 @@ See <cite>transactron.core.Method.body</cite> for parameters description.</p>
 <dt class="sig sig-object py" id="transactron.lib.adapters.AdapterBase">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.lib.adapters.</span></span><span class="sig-name descname"><span class="pre">AdapterBase</span></span><a class="headerlink" href="#transactron.lib.adapters.AdapterBase" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/stdlib/wiring.html#amaranth.lib.wiring.Component" title="(in Amaranth language &amp; toolchain v0.5.4)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></a></p>
+<p>Base class for adapters.</p>
+<p>Adapters allow to control Transactron methods using plain Amaranth
+signals. There are two kinds of adapters:</p>
+<ul class="simple">
+<li><p><cite>AdapterTrans</cite> controls an existing method using a new transaction.
+Typically used for calling methods from testbenches.</p></li>
+<li><p><cite>Adapter</cite> provides an implementation for a declared, undefined method.
+Typically used for defining mocks in testbenches.</p></li>
+</ul>
+<p>For testbench usage, adapters are usually combined with <cite>TestbenchIO</cite>,
+which can be automatically created using <cite>SimpleTestCircuit</cite>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.lib.adapters.AdapterBase.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">iface</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="transactron.core.html#transactron.core.method.Method" title="transactron.core.method.Method"><span class="pre">Method</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">layout_in</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/stdlib/data.html#amaranth.lib.data.StructLayout" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">StructLayout</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">layout_out</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/stdlib/data.html#amaranth.lib.data.StructLayout" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">StructLayout</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.lib.adapters.AdapterBase.__init__" title="Link to this definition"></a></dt>
@@ -3959,7 +3970,7 @@ Alternatively, the source location to use instead of the default.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 08:10 2026-12-12.
+      <span class="lastupdated">Last updated on 08:43 2026-12-14.
       </span></p>
   </div>
 
