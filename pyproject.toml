@@ -63,10 +63,19 @@ dev = [
 transactron-prof = "transactron.cmd.tprof:main"
 transactron-evlog = "transactron.cmd.evlog:main"
 
+[project.entry-points.pytest11]
+transactron = "_transactron_pytestplugin"
+
+[tool.setuptools]
+py-modules = ["_transactron_pytestplugin"]
+
+[tool.setuptools.packages.find]
+include = ["transactron*"]
+
 [tool.setuptools_scm]
 
 [tool.pyright]
-include = ["transactron", "test", "scripts"]
+include = ["transactron", "_transactron_pytestplugin.py", "test", "scripts"]
 reportMissingImports = true
 reportMissingTypeStubs = false
 reportWildcardImportFromLibrary = false

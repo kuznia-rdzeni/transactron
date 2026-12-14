@@ -1,7 +1,6 @@
 from dataclasses import dataclass, field
 from amaranth.lib.data import ArrayLayout, StructLayout
 from dataclasses_json import dataclass_json
-from typing import TypeVar
 from abc import ABC
 from enum import Enum
 
@@ -27,9 +26,6 @@ __all__ = [
     "TaggedLatencyMeasurer",
     "WideFIFOLatencyMeasurer",
 ]
-
-
-_T_Method = TypeVar("_T_Method", Method, Methods)
 
 
 @dataclass_json
@@ -192,7 +188,7 @@ class HwMetric(ABC, MetricModel):
         return DependencyContext.get().get_dependency(HwMetricsEnabledKey())
 
     @staticmethod
-    def wrap_method(method: _T_Method) -> _T_Method:
+    def wrap_method[T: Method | Methods](method: T) -> T:
         if not HwMetric.metrics_enabled():
             if isinstance(method, Method):
                 method.__class__ = DummyMethod
