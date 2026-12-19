@@ -84,3 +84,31 @@ Other options of `transactron-prof` are:
 * `--sort` -- selects which column is used for sorting rows.
 * `--filter-name` -- filters rows by name. Regular expressions can be used.
 * `--filter-loc` -- filters rows by source locations. Regular expressions can be used.
+
+### transactron-graph
+
+Extracts the graph of transactions and methods of a design and exports it in one of the formats: `json`, `dot` (Graphviz), `elk` (ELK text) or `mermaid`.
+The graph contains the module hierarchy, the transactions and methods as defined by the user (before merging simultaneous transactions), the method calls, the scheduling relations, the nesting of transactions/methods (e.g. by `condition`) and the data layouts of method arguments and results.
+The JSON output can be opened in the interactive transactron-sprotty viewer.
+
+The design to export is given as `module:attribute` (an elaboratable, or a class/function called without arguments to construct one) or `module:expression` (a Python expression evaluated in the namespace of the module).
+Additional names can be made available for the expression with `-i MODULE[:NAME]`.
+For example, in the Coreblocks source directory:
+
+```
+transactron-graph -o core.dot \
+    -i coreblocks.params:GenParams -i coreblocks.params:configurations \
+    "test.test_core:CoreTestElaboratable(GenParams(configurations.basic))"
+```
+
+The format is selected with `--format`, or based on the extension of the output file (`.json`, `.dot`/`.gv`, `.elkt`, `.mmd`).
+Without `--output`, the graph is written to the standard output.
+
+The diagram formats can be customized with the following options:
+
+* `--edge-direction` -- `dataflow` (default): call edges point in the direction in which the data flows (from the caller to the method if it has arguments, back if it has results); `call`: edges point from the caller to the method.
+* `--nesting` -- display of transactions and methods defined inside other ones: `inside` (default), `merged` into the outermost one, or `separate`.
+* `--relations` -- comma-separated list of the scheduling relations to draw: `simultaneous` (default), `independent`, `conflict`, `priority`.
+* `--signatures` -- label methods with their signatures.
+
+The same functionality is available from Python, using `extract_graph` from `transactron.graph`.
