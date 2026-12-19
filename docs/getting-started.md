@@ -204,6 +204,12 @@ They take no parameters and return a single value `val`.
 The `push` method will insert a new element to the stack, while `pop_set_top` will remove one element and change the value of the one below it.
 These two methods take a single parameter `val` and return nothing.
 
+:::{note}
+The class-level method declarations are not strictly necessary at the moment, but they will become important when testing the module.
+Declaring the methods privided by a component is a good habit.
+The declarations are also a good place to put method documentation in the form of docstrings.
+:::
+
 The methods are defined inside `elaborate` using the {py:class}`~transactron.lib.stack.Stack` component and two additional registers, `top` and `nonempty`.
 Methods are defined using {py:deco}`~transactron.core.sugar.def_method` decorator syntax.
 The method definition is written using Python `def` function syntax.
