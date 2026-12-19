@@ -35,7 +35,7 @@ class TestEagerDeterministicScheduler(TestCaseWithSimulator):
                     gr[t2].add(t1)
         porder = {t: i for i, t in enumerate(transactions)}
 
-        m = eager_deterministic_cc_scheduler(None, gr, set(transactions), porder)  # type: ignore
+        m = eager_deterministic_cc_scheduler(gr, set(transactions), porder)  # type: ignore
 
         async def process(sim: TestbenchContext):
             for ready, runnable in steps:
