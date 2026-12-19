@@ -24,7 +24,7 @@ __all__ = ["TransactionManager"]
 type TransactionGraph = Graph[TBody]
 type TransactionGraphCC = GraphCC[TBody]
 type PriorityOrder = dict[TBody, int]
-type TransactionScheduler = Callable[[MethodMap, TransactionGraph, TransactionGraphCC, PriorityOrder], Module]
+type TransactionScheduler = Callable[[TransactionGraph, TransactionGraphCC, PriorityOrder], Module]
 
 
 def call_paths_exclusive(path1: tuple[CtrlPath, ...], path2: tuple[CtrlPath, ...]):
@@ -544,9 +544,7 @@ class TransactionManager(Elaboratable):
             runs = Cat(method_runs[method])
             m.d.comb += assign(method.data_in, method.combiner(m, method_args[method], runs), fields=AssignType.ALL)
 
-        m.submodules._transactron_schedulers = ModuleConnector(
-            *[self.cc_scheduler(method_map, cgr, cc, porder) for cc in ccs]
-        )
+        m.submodules._transactron_schedulers = ModuleConnector(*[self.cc_scheduler(cgr, cc, porder) for cc in ccs])
 
         if "TRANSACTRON_VERBOSE" in environ:
             self.print_info(cgr, porder, ccs, method_map)
