@@ -120,11 +120,6 @@
 <span class="sig-name descname"><span class="pre">combiner</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">Callable</span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="pre">Module</span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Sequence</span><span class="p"><span class="pre">[</span></span><span class="pre">MethodStruct</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">Value</span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="pre">AssignArg</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.core.body.Body.combiner" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
-<dl class="py property">
-<dt class="sig sig-object py" id="transactron.core.body.Body.conditional_calls">
-<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">conditional_calls</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#set" title="(in Python v3.15)"><span class="pre">set</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.core.method.Method" title="transactron.core.method.Method"><span class="pre">Method</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.core.body.Body.conditional_calls" title="Link to this definition"></a></dt>
-<dd></dd></dl>
-
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.core.body.Body.context">
 <span class="sig-name descname"><span class="pre">context</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">m</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.core.tmodule.TModule" title="transactron.core.tmodule.TModule"><span class="pre">TModule</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterator" title="(in Python v3.15)"><span class="pre">Iterator</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.core.body.Body" title="transactron.core.body.Body"><span class="pre">Body</span></a><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#transactron.core.body.Body.context" title="Link to this definition"></a></dt>
@@ -159,6 +154,12 @@
 <dt class="sig sig-object py" id="transactron.core.body.Body.get">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.core.body.Body" title="transactron.core.body.Body"><span class="pre">Body</span></a></span></span><a class="headerlink" href="#transactron.core.body.Body.get" title="Link to this definition"></a></dt>
 <dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.core.body.Body.is_conditional">
+<span class="sig-name descname"><span class="pre">is_conditional</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctrl_path</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">CtrlPath</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></span><a class="headerlink" href="#transactron.core.body.Body.is_conditional" title="Link to this definition"></a></dt>
+<dd><p>Decides if a control path inside this body is guarded by a condition.</p>
+</dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.core.body.Body.method_calls">
@@ -1432,7 +1433,7 @@ but mutually exclusive, with this <cite>Transaction</cite> or <cite>Method</cite
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 08:43 2026-12-14.
+      <span class="lastupdated">Last updated on 08:56 2026-12-19.
       </span></p>
   </div>
 

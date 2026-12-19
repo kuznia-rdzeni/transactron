@@ -20,6 +20,14 @@ transactron.utils.assign module
    :show-inheritance:
    :undoc-members:
 
+transactron.utils.bdd module
+----------------------------
+
+.. automodule:: transactron.utils.bdd
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
 transactron.utils.data\_repr module
 -----------------------------------
 

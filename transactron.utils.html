@@ -406,6 +406,194 @@ in <cite>lhs</cite> or <cite>rhs</cite> are assigned.</p>
 </dd></dl>
 
 </section>
+<section id="module-transactron.utils.bdd">
+<span id="transactron-utils-bdd-module"></span><h2>transactron.utils.bdd module<a class="headerlink" href="#module-transactron.utils.bdd" title="Link to this heading"></a></h2>
+<dl class="py class">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd">
+<span class="property"><span class="k"><span class="pre">final</span></span><span class="w"> </span><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.bdd.</span></span><span class="sig-name descname"><span class="pre">Bdd</span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>A boolean function represented as a binary decision diagram.</p>
+<p>BDDs are created by a <cite>BddManager</cite>. Unlike Amaranth values, <cite>==</cite> compares
+the functions and returns a <cite>bool</cite>; equivalent functions are equal and have
+equal hashes. Likewise, <cite>&lt;=</cite> decides if one function implies the other.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">manager</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.BddManager" title="transactron.utils.bdd.BddManager"><span class="pre">BddManager</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">f</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">Function</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.bdd.Bdd.__init__" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.cofactor">
+<span class="sig-name descname"><span class="pre">cofactor</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">var</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.cofactor" title="Link to this definition"></a></dt>
+<dd><p>Returns this function with the variable <cite>var</cite> set to <cite>value</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.exists">
+<span class="sig-name descname"><span class="pre">exists</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">vars</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.exists" title="Link to this definition"></a></dt>
+<dd><p>Existentially quantifies the variables <cite>vars</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.forall">
+<span class="sig-name descname"><span class="pre">forall</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">*</span></span><span class="n"><span class="pre">vars</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.forall" title="Link to this definition"></a></dt>
+<dd><p>Universally quantifies the variables <cite>vars</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.implies">
+<span class="sig-name descname"><span class="pre">implies</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">other</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.implies" title="Link to this definition"></a></dt>
+<dd><p>Returns the implication from this function to <cite>other</cite>.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.is_false">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_false</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.is_false" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.is_true">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">is_true</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.is_true" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.ite">
+<span class="sig-name descname"><span class="pre">ite</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">then</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">else_</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.ite" title="Link to this definition"></a></dt>
+<dd><p>Returns <cite>then</cite> where this function is true, <cite>else_</cite> otherwise.</p>
+</dd></dl>
+
+<dl class="py attribute">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.manager">
+<span class="sig-name descname"><span class="pre">manager</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#transactron.utils.bdd.BddManager" title="transactron.utils.bdd.BddManager"><span class="pre">BddManager</span></a></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.manager" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.pick">
+<span class="sig-name descname"><span class="pre">pick</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.pick" title="Link to this definition"></a></dt>
+<dd><p>Returns an assignment of the support variables satisfying this function, or <cite>None</cite>.</p>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.restrict">
+<span class="sig-name descname"><span class="pre">restrict</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">care</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.restrict" title="Link to this definition"></a></dt>
+<dd><p>Simplifies this function using a care set.</p>
+<p>The result is equal to this function wherever <cite>care</cite> is true, and is
+arbitrary elsewhere. It is usually smaller than this function.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>care</strong><span class="classifier">Bdd</span></dt><dd><p>The care set.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.size">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">size</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.size" title="Link to this definition"></a></dt>
+<dd><p>The number of nodes of the diagram.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.utils.bdd.Bdd.support">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">support</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.utils.bdd.Bdd.support" title="Link to this definition"></a></dt>
+<dd><p>The variables this function depends on, in creation order.</p>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddManager">
+<span class="property"><span class="k"><span class="pre">final</span></span><span class="w"> </span><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.bdd.</span></span><span class="sig-name descname"><span class="pre">BddManager</span></span><a class="headerlink" href="#transactron.utils.bdd.BddManager" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Manager of binary decision diagrams over 1-bit Amaranth values.</p>
+<p>A manager owns the variables, their order and all the BDDs built from them.
+BDDs from different managers can’t be combined.</p>
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddManager.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">backend</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Literal" title="(in Python v3.15)"><span class="pre">Literal</span></a><span class="p"><span class="pre">[</span></span><span class="s"><span class="pre">'python'</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><span class="s"><span class="pre">'cudd'</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">dynamic_reordering</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.bdd.BddManager.__init__" title="Link to this definition"></a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>backend</strong><span class="classifier">“python” or “cudd”, optional</span></dt><dd><p>The <cite>dd</cite> backend used. By default, CUDD is used if available.
+The backends can reorder variables differently, so circuits
+generated from the BDDs can depend on the backend.</p>
+</dd>
+<dt><strong>dynamic_reordering</strong><span class="classifier">bool</span></dt><dd><p>If set, variables are reordered automatically when the BDDs grow
+large. Has no effect with the “python” backend.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddManager.false">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">false</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span><a class="headerlink" href="#transactron.utils.bdd.BddManager.false" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddManager.reorder">
+<span class="sig-name descname"><span class="pre">reorder</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.bdd.BddManager.reorder" title="Link to this definition"></a></dt>
+<dd><p>Reorders the variables to reduce the total size of the BDDs.</p>
+<p>Existing BDDs remain valid.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddManager.true">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">true</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span><a class="headerlink" href="#transactron.utils.bdd.BddManager.true" title="Link to this definition"></a></dt>
+<dd></dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddManager.var">
+<span class="sig-name descname"><span class="pre">var</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">value</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.Value" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">Value</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><span class="pre">Enum</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/reference.html#amaranth.hdl.ValueCastable" title="(in Amaranth language &amp; toolchain v0.5.4)"><span class="pre">ValueCastable</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></span><a class="headerlink" href="#transactron.utils.bdd.BddManager.var" title="Link to this definition"></a></dt>
+<dd><p>Returns the BDD variable for a 1-bit value.</p>
+<p>The same signal bit always gives the same variable. Other values are
+identified by object identity.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>value</strong><span class="classifier">ValueLike</span></dt><dd><p>A 1-bit value.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddNetwork">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.bdd.</span></span><span class="sig-name descname"><span class="pre">BddNetwork</span></span><a class="headerlink" href="#transactron.utils.bdd.BddNetwork" title="Link to this definition"></a></dt>
+<dd><p>Bases: <a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/stdlib/wiring.html#amaranth.lib.wiring.Component" title="(in Amaranth language &amp; toolchain v0.5.4)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Component</span></code></a></p>
+<p>Circuit computing BDDs.</p>
+<p>The size of the circuit is linear in the size of the diagrams.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Attributes<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>&lt;name&gt;</strong><span class="classifier">Signal, out</span></dt><dd><p>Output computing the function given as the keyword argument <cite>name</cite>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="transactron.utils.bdd.BddNetwork.__init__">
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">functions</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.bdd.Bdd" title="transactron.utils.bdd.Bdd"><span class="pre">Bdd</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.bdd.BddNetwork.__init__" title="Link to this definition"></a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>**functions</strong><span class="classifier">Bdd</span></dt><dd><p>The functions to compute. All must come from one manager.
+The names must be valid public attribute names which are not
+used by <cite>Component</cite>, e.g. <cite>signature</cite> or <cite>elaborate</cite>.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
 <section id="module-transactron.utils.data_repr">
 <span id="transactron-utils-data-repr-module"></span><h2>transactron.utils.data_repr module<a class="headerlink" href="#module-transactron.utils.data_repr" title="Link to this heading"></a></h2>
 <dl class="py function">
@@ -1564,7 +1752,7 @@ see <cite>HardwareLogger.top_assertion</cite>.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 08:43 2026-12-14.
+      <span class="lastupdated">Last updated on 08:56 2026-12-19.
       </span></p>
   </div>
 

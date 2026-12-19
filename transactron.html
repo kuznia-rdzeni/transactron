@@ -118,7 +118,6 @@
 <li class="toctree-l3"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body"><code class="docutils literal notranslate"><span class="pre">Body</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.__init__"><code class="docutils literal notranslate"><span class="pre">Body.__init__()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.combiner"><code class="docutils literal notranslate"><span class="pre">Body.combiner</span></code></a></li>
-<li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.conditional_calls"><code class="docutils literal notranslate"><span class="pre">Body.conditional_calls</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.context"><code class="docutils literal notranslate"><span class="pre">Body.context()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.ctrl_path"><code class="docutils literal notranslate"><span class="pre">Body.ctrl_path</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.data_in"><code class="docutils literal notranslate"><span class="pre">Body.data_in</span></code></a></li>
@@ -126,6 +125,7 @@
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.def_counter"><code class="docutils literal notranslate"><span class="pre">Body.def_counter</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.def_order"><code class="docutils literal notranslate"><span class="pre">Body.def_order</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.get"><code class="docutils literal notranslate"><span class="pre">Body.get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.is_conditional"><code class="docutils literal notranslate"><span class="pre">Body.is_conditional()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.method_calls"><code class="docutils literal notranslate"><span class="pre">Body.method_calls</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.peek"><code class="docutils literal notranslate"><span class="pre">Body.peek()</span></code></a></li>
 <li class="toctree-l4"><a class="reference internal" href="transactron.core.html#transactron.core.body.Body.stack"><code class="docutils literal notranslate"><span class="pre">Body.stack</span></code></a></li>
@@ -1174,6 +1174,37 @@
 </ul>
 </li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.assign.assign"><code class="docutils literal notranslate"><span class="pre">assign()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="transactron.utils.html#module-transactron.utils.bdd">transactron.utils.bdd module</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd"><code class="docutils literal notranslate"><span class="pre">Bdd</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.__init__"><code class="docutils literal notranslate"><span class="pre">Bdd.__init__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.cofactor"><code class="docutils literal notranslate"><span class="pre">Bdd.cofactor()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.exists"><code class="docutils literal notranslate"><span class="pre">Bdd.exists()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.forall"><code class="docutils literal notranslate"><span class="pre">Bdd.forall()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.implies"><code class="docutils literal notranslate"><span class="pre">Bdd.implies()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.is_false"><code class="docutils literal notranslate"><span class="pre">Bdd.is_false</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.is_true"><code class="docutils literal notranslate"><span class="pre">Bdd.is_true</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.ite"><code class="docutils literal notranslate"><span class="pre">Bdd.ite()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.manager"><code class="docutils literal notranslate"><span class="pre">Bdd.manager</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.pick"><code class="docutils literal notranslate"><span class="pre">Bdd.pick()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.restrict"><code class="docutils literal notranslate"><span class="pre">Bdd.restrict()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.size"><code class="docutils literal notranslate"><span class="pre">Bdd.size</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.Bdd.support"><code class="docutils literal notranslate"><span class="pre">Bdd.support</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddManager"><code class="docutils literal notranslate"><span class="pre">BddManager</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddManager.__init__"><code class="docutils literal notranslate"><span class="pre">BddManager.__init__()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddManager.false"><code class="docutils literal notranslate"><span class="pre">BddManager.false</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddManager.reorder"><code class="docutils literal notranslate"><span class="pre">BddManager.reorder()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddManager.true"><code class="docutils literal notranslate"><span class="pre">BddManager.true</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddManager.var"><code class="docutils literal notranslate"><span class="pre">BddManager.var()</span></code></a></li>
+</ul>
+</li>
+<li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddNetwork"><code class="docutils literal notranslate"><span class="pre">BddNetwork</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.bdd.BddNetwork.__init__"><code class="docutils literal notranslate"><span class="pre">BddNetwork.__init__()</span></code></a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="transactron.utils.html#module-transactron.utils.data_repr">transactron.utils.data_repr module</a><ul>
@@ -2797,7 +2828,7 @@ When omitted, each defined method is always ready. Assigned combinationally to t
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 08:43 2026-12-14.
+      <span class="lastupdated">Last updated on 08:56 2026-12-19.
       </span></p>
   </div>
 
