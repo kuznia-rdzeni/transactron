@@ -3,13 +3,13 @@ from typing import TYPE_CHECKING
 from transactron.utils import *
 
 if TYPE_CHECKING:
-    from .manager import MethodMap, TransactionGraph, TransactionGraphCC, PriorityOrder
+    from .manager import TransactionGraph, TransactionGraphCC, PriorityOrder
 
 __all__ = ["eager_deterministic_cc_scheduler", "trivial_roundrobin_cc_scheduler"]
 
 
 def eager_deterministic_cc_scheduler(
-    method_map: "MethodMap", gr: "TransactionGraph", cc: "TransactionGraphCC", porder: "PriorityOrder"
+    gr: "TransactionGraph", cc: "TransactionGraphCC", porder: "PriorityOrder"
 ) -> Module:
     """eager_deterministic_cc_scheduler
 
@@ -23,8 +23,6 @@ def eager_deterministic_cc_scheduler(
 
     Parameters
     ----------
-    method_map : MethodMap
-        Information about which transactions use which methods.
     gr : TransactionGraph
         Graph of conflicts between transactions, where vertices are transactions and edges are conflicts.
     cc : TransactionGraphCC
@@ -34,17 +32,27 @@ def eager_deterministic_cc_scheduler(
         Linear ordering of transactions which is consistent with priority constraints.
     """
     m = Module()
-    ccl = list(cc)
-    ccl.sort(key=lambda transaction: porder[transaction])
-    for k, transaction in enumerate(ccl):
-        conflicts = [ccl[j].run for j in range(k) if ccl[j] in gr[transaction]]
-        noconflict = ~Cat(conflicts).any()
-        m.d.comb += transaction.run.eq(transaction.ready & transaction.runnable & noconflict)
+    ccl = sorted(cc, key=lambda transaction: porder[transaction])
+
+    requests = {transaction: Signal(name=f"{transaction.name}_request") for transaction in ccl}
+    m.d.comb += [request.eq(transaction.ready & transaction.runnable) for transaction, request in requests.items()]
+
+    blockers = {transaction: [t for t in ccl[:k] if t in gr[transaction]] for k, transaction in enumerate(ccl)}
+
+    for transaction in ccl:
+        conflicts = list[Value]()
+        for blocker in blockers[transaction]:
+            remaining = [t for t in blockers[blocker] if t not in gr[transaction]]
+            if len(remaining) == len(blockers[blocker]):
+                conflicts.append(blocker.run)
+            else:
+                conflicts.append(requests[blocker] & ~Cat(t.run for t in remaining).any())
+        m.d.comb += transaction.run.eq(requests[transaction] & ~Cat(conflicts).any())
     return m
 
 
 def trivial_roundrobin_cc_scheduler(
-    method_map: "MethodMap", gr: "TransactionGraph", cc: "TransactionGraphCC", porder: "PriorityOrder"
+    gr: "TransactionGraph", cc: "TransactionGraphCC", porder: "PriorityOrder"
 ) -> Module:
     """trivial_roundrobin_cc_scheduler
 
@@ -56,8 +64,6 @@ def trivial_roundrobin_cc_scheduler(
 
     Parameters
     ----------
-    method_map : MethodMap
-        Information about which transactions use which methods.
     gr : TransactionGraph
         Graph of conflicts between transactions, where vertices are transactions and edges are conflicts.
     cc : TransactionGraphCC
