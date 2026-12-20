@@ -91,9 +91,8 @@ def make_logging_process(level: tlog.LogLevel, namespace_regexp: str, on_error: 
             logger = root_logger.getChild(record.logger_name)
             logger.log(
                 record.level,
-                "[%s:%d] %s",
-                record.location[0],
-                record.location[1],
+                "[%s] %s",
+                record.location,
                 formatted_msg,
             )
 

@@ -1,8 +1,10 @@
+import os
 import unittest
 
 from amaranth import *
 from transactron.testing import *
 from transactron.utils import (
+    SourceLocation,
     align_to_power_of_two,
     align_down_to_power_of_two,
     popcount,
@@ -21,6 +23,24 @@ from transactron.utils import (
 )
 from hypothesis import given
 import hypothesis.strategies as st
+
+
+class TestSourceLocation(unittest.TestCase):
+    def test_get(self):
+        def get():
+            return SourceLocation.get(0)
+
+        loc = get()
+        line = get.__code__.co_firstlineno + 3
+
+        assert loc == (__file__, line)
+        assert str(loc) == f"{__file__}:{line}"
+
+    def test_get_tuple(self):
+        assert f"{SourceLocation.get(('file.py', 1))}" == "file.py:1"
+
+    def test_local(self):
+        assert str(SourceLocation((os.path.abspath("file.py"), 1)).local()) == "file.py:1"
 
 
 class TestAlignToPowerOfTwo(unittest.TestCase):

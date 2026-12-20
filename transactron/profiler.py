@@ -1,8 +1,7 @@
-import os
 from collections import defaultdict
 from dataclasses import dataclass, field
 from dataclasses_json import dataclass_json
-from transactron.utils import SrcLoc, IdGenerator
+from transactron.utils import SourceLocation, IdGenerator
 from transactron.core import TransactionManager
 from transactron.core.manager import MethodMap
 
@@ -31,14 +30,14 @@ class ProfileInfo:
     ----------
     name : str
         The name.
-    src_loc : SrcLoc
+    src_loc : SourceLocation
         Source location.
     is_transaction : bool
         If true, this object describes a transaction; if false, a method.
     """
 
     name: str
-    src_loc: SrcLoc
+    src_loc: SourceLocation
     is_transaction: bool
 
 
@@ -78,18 +77,13 @@ class ProfileData:
         cgr, _ = TransactionManager._conflict_graph(method_map)
         get_id = IdGenerator()
 
-        def local_src_loc(src_loc: SrcLoc):
-            return (os.path.relpath(src_loc[0]), src_loc[1])
-
         for transaction in method_map.transactions:
             transactions_and_methods[get_id(transaction)] = ProfileInfo(
-                transaction.owned_name, local_src_loc(transaction.src_loc), True
+                transaction.owned_name, transaction.src_loc.local(), True
             )
 
         for method in method_map.methods:
-            transactions_and_methods[get_id(method)] = ProfileInfo(
-                method.owned_name, local_src_loc(method.src_loc), False
-            )
+            transactions_and_methods[get_id(method)] = ProfileInfo(method.owned_name, method.src_loc.local(), False)
             method_parents[get_id(method)] = [get_id(t_or_m) for t_or_m in method_map.method_parents[method]]
             transactions_by_method[get_id(method)] = [
                 get_id(t_or_m) for t_or_m in method_map.transactions_by_method[method]
@@ -112,7 +106,7 @@ class RunStat:
     ----------
     name : str
         The name.
-    src_loc : SrcLoc
+    src_loc : SourceLocation
         Source location.
     locked : int
         For methods: the number of cycles this method was locked because of
@@ -128,7 +122,7 @@ class RunStat:
 
     @staticmethod
     def make(info: ProfileInfo):
-        return RunStat(info.name, f"{info.src_loc[0]}:{info.src_loc[1]}")
+        return RunStat(info.name, str(info.src_loc))
 
 
 @dataclass

@@ -5,7 +5,7 @@ from amaranth import *
 from amaranth.hdl import ValueCastable
 from amaranth_types import ModuleLike, ValueLike
 
-from transactron.utils.transactron_helpers import SrcLoc, get_src_loc, local_src_loc
+from transactron.utils.transactron_helpers import SrcLoc, SourceLocation
 from transactron.utils.dependencies import DependencyContext, ListKey, SimpleKey
 
 from .event import Event, static_to_raw
@@ -24,7 +24,7 @@ class EmittedEvent:
         Name of the `EventSource` which registered this site.
     event_type: type[Event]
         The event type emitted at this site.
-    location: SrcLoc
+    location: SourceLocation
         Source location of the emission site.
     trigger: Value
         Single-bit Amaranth value. The event is recorded in every cycle in
@@ -37,7 +37,7 @@ class EmittedEvent:
 
     source_name: str
     event_type: type[Event]
-    location: SrcLoc
+    location: SourceLocation
     trigger: Value
     fields: dict[str, Value]
     statics: dict[str, Any]
@@ -129,7 +129,7 @@ class EventSource:
             return
         trigger = Signal()
         m.d.comb += trigger.eq(Value.cast(when).bool())
-        self.top_emit(ev, when=trigger, src_loc=get_src_loc(src_loc))
+        self.top_emit(ev, when=trigger, src_loc=SourceLocation.get(src_loc))
 
     def top_emit(self, ev: Event, *, when: ValueLike = 1, src_loc: int | SrcLoc = 0):
         """Registers an event emission site.
@@ -163,7 +163,7 @@ class EventSource:
         record = EmittedEvent(
             source_name=self.name,
             event_type=cls,
-            location=local_src_loc(get_src_loc(src_loc)),
+            location=SourceLocation.get(src_loc).local(),
             trigger=Value.cast(when).bool(),
             fields=fields,
             statics=statics,

@@ -12,10 +12,12 @@ from amaranth import tracer
 from amaranth.lib.data import StructLayout
 import amaranth.lib.data as data
 import dataclasses
+from warnings import deprecated
 
 
 __all__ = [
     "NestedCollection",
+    "SourceLocation",
     "SrcLoc",
     "UniformObject",
     "async_mock_def_helper",
@@ -26,7 +28,6 @@ __all__ = [
     "get_caller_class_name",
     "get_src_loc",
     "is_nested_collection",
-    "local_src_loc",
     "longest_common_prefix",
     "make_layout",
     "method_def_helper",
@@ -150,12 +151,34 @@ def silence_mustuse(elaboratable: Elaboratable):
         raise
 
 
-def get_src_loc(src_loc: int | SrcLoc) -> SrcLoc:
-    return tracer.get_src_loc(1 + src_loc) if isinstance(src_loc, int) else src_loc
+class SourceLocation(tuple[str, int]):
+    """Source location: a file path and a line number. Displayed as ``path:line``.
+
+    Use it for storing locations. Parameters should accept any `SrcLoc`, and convert it using `get`.
+    """
+
+    __slots__ = ()
+
+    @staticmethod
+    def get(src_loc: int | SrcLoc) -> "SourceLocation":
+        """Returns the given source location, or finds one on the call stack.
+
+        For `0`, it is the location from which the function calling `get` was called.
+        """
+        return SourceLocation(tracer.get_src_loc(1 + src_loc) if isinstance(src_loc, int) else src_loc)
+
+    def local(self) -> "SourceLocation":
+        """Returns this location with the path relative to the current directory."""
+        return SourceLocation((os.path.relpath(self[0]), self[1]))
+
+    def __str__(self) -> str:
+        return f"{self[0]}:{self[1]}"
 
 
-def local_src_loc(src_loc: SrcLoc) -> SrcLoc:
-    return (os.path.relpath(src_loc[0]), src_loc[1])
+@deprecated("Use `SourceLocation.get` instead.")
+def get_src_loc(src_loc: int | SrcLoc) -> SourceLocation:
+    # Skips two additional stack frames: this function and the wrapper added by `deprecated`.
+    return SourceLocation.get(2 + src_loc if isinstance(src_loc, int) else src_loc)
 
 
 def from_layout_field(shape: ShapeLike | LayoutList) -> ShapeLike:

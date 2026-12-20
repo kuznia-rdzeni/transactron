@@ -7,7 +7,7 @@ import amaranth.lib.fifo
 from transactron.utils.amaranth_ext.option import Option
 from transactron.utils.transactron_helpers import from_method_layout
 from ..core import *
-from ..utils import SrcLoc, get_src_loc, MethodLayout
+from ..utils import SrcLoc, SourceLocation, MethodLayout
 
 __all__ = [
     "FIFO",
@@ -62,7 +62,7 @@ class FIFO(Elaboratable):
         self.depth = depth
         self.fifoType = fifo_type
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, src_loc=src_loc)
         self.write = Method(i=layout, src_loc=src_loc)
 
@@ -119,7 +119,7 @@ class Forwarder(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, src_loc=src_loc)
         self.peek = Method(o=layout, src_loc=src_loc)
         self.write = Method(i=layout, src_loc=src_loc)
@@ -191,7 +191,7 @@ class Pipe(Elaboratable):
         layout: record layout
             The format of records forwarded.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, src_loc=src_loc)
         self.peek = Method(o=layout, src_loc=src_loc)
         self.write = Method(i=layout, src_loc=src_loc)
@@ -259,7 +259,7 @@ class Connect(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, i=rev_layout, src_loc=src_loc)
         self.write = Method(i=layout, o=rev_layout, src_loc=src_loc)
         self.clear = Method(src_loc=src_loc)
@@ -317,7 +317,7 @@ class ConnectTrans(Elaboratable):
         """
         self.method1 = Method(i=i_layout, o=o_layout)
         self.method2 = Method(i=o_layout, o=i_layout)
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
 
     @staticmethod
     def create(method1: Method, method2: Method, *, src_loc: int | SrcLoc = 0):
@@ -333,7 +333,7 @@ class ConnectTrans(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        ct = ConnectTrans(method1.layout_in, method1.layout_out, src_loc=get_src_loc(src_loc))
+        ct = ConnectTrans(method1.layout_in, method1.layout_out, src_loc=SourceLocation.get(src_loc))
         ct.method1.provide(method1)
         ct.method2.provide(method2)
         return ct
@@ -389,7 +389,7 @@ class CrossbarConnectTrans(Elaboratable):
         """
         self.methods1 = Methods(count1, i=i_layout, o=o_layout)
         self.methods2 = Methods(count2, i=o_layout, o=i_layout)
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
 
     @staticmethod
     def create(
@@ -419,7 +419,7 @@ class CrossbarConnectTrans(Elaboratable):
         methods2 = list(methods2)
 
         cct = CrossbarConnectTrans(
-            src_loc=get_src_loc(src_loc),
+            src_loc=SourceLocation.get(src_loc),
             count1=len(methods1),
             count2=len(methods2),
             i_layout=methods1[0].layout_in,

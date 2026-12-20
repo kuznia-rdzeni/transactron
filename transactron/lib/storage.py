@@ -8,7 +8,7 @@ from transactron.utils.amaranth_ext.elaboratables import OneHotMux
 from transactron.utils.amaranth_ext.option import Option
 from transactron.utils.transactron_helpers import from_method_layout, make_layout
 from ..core import *
-from ..utils import SrcLoc, get_src_loc, MultiPriorityEncoder
+from ..utils import SrcLoc, SourceLocation, MultiPriorityEncoder
 from transactron.utils import LayoutList, MethodLayout
 from .reqres import RequestResponseInterface, PureRequestResponseInterface
 
@@ -86,7 +86,7 @@ class MemoryBank(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.shape = shape
         self.depth = depth
         self.granularity = granularity
@@ -376,7 +376,7 @@ class AsyncMemoryBank(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.shape = shape
         self.depth = depth
         self.granularity = granularity
