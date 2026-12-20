@@ -1,9 +1,14 @@
 from amaranth import *
-from transactron import TModule, Method, def_method
+from transactron import TModule, Method, def_method, Provided
 from transactron.lib.stack import Stack
 
 
 class RpnStack(Elaboratable):
+    peek: Provided[Method]
+    peek2: Provided[Method]
+    push: Provided[Method]
+    pop_set_top: Provided[Method]
+
     def __init__(self, shape):
         self.shape = shape
         self.layout = [("val", shape)]
