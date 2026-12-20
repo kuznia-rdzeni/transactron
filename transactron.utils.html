@@ -322,25 +322,33 @@
 <dt class="sig sig-object py" id="transactron.utils.assign.AssignType">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.assign.</span></span><span class="sig-name descname"><span class="pre">AssignType</span></span><a class="headerlink" href="#transactron.utils.assign.AssignType" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/library/enum.html#enum.Enum" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Enum</span></code></a></p>
+<p>Selects which fields are assigned by <cite>assign</cite>.</p>
+<p>Used in calls of the form <cite>assign(lhs, rhs, fields=assign_type)</cite>.</p>
+<p>If the selected assign type cannot be performed because of missing fields,
+<cite>assign</cite> raises an exception.</p>
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.utils.assign.AssignType.ALL">
 <span class="sig-name descname"><span class="pre">ALL</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">4</span></span><a class="headerlink" href="#transactron.utils.assign.AssignType.ALL" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Require both left and right hand side to have the same fields.</p>
+</dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.utils.assign.AssignType.COMMON">
 <span class="sig-name descname"><span class="pre">COMMON</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">1</span></span><a class="headerlink" href="#transactron.utils.assign.AssignType.COMMON" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Only common fields are assigned.</p>
+</dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.utils.assign.AssignType.LHS">
 <span class="sig-name descname"><span class="pre">LHS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">2</span></span><a class="headerlink" href="#transactron.utils.assign.AssignType.LHS" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>All fields present in left hand side are assigned.</p>
+</dd></dl>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.utils.assign.AssignType.RHS">
 <span class="sig-name descname"><span class="pre">RHS</span></span><span class="property"><span class="w"> </span><span class="p"><span class="pre">=</span></span><span class="w"> </span><span class="pre">3</span></span><a class="headerlink" href="#transactron.utils.assign.AssignType.RHS" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>All fields present in right hand side are assigned.</p>
+</dd></dl>
 
 </dd></dl>
 
@@ -362,6 +370,8 @@ the same bit width and generates a single assignment statement.</p>
 <li><p>Both <cite>lhs</cite> and <cite>rhs</cite> have an explicitly defined shape (e.g. are a
 <cite>Signal</cite>, a field of a <cite>View</cite>).</p></li>
 </ul>
+<p>The resulting assignment statements should be assigned to an Amaranth
+control domain.</p>
 <dl class="field-list">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><dl>
@@ -371,16 +381,8 @@ the same bit width and generates a single assignment statement.</p>
 </dd>
 <dt><strong>fields</strong><span class="classifier">AssignType or Iterable or Mapping, optional</span></dt><dd><p>Determines which fields will be assigned. Possible values:</p>
 <dl class="simple">
-<dt>AssignType.COMMON</dt><dd><p>Only fields common to <cite>lhs</cite> and <cite>rhs</cite> are assigned.</p>
-</dd>
-<dt>AssignType.LHS</dt><dd><p>All fields in <cite>lhs</cite> are assigned. If one of them is not present
-in <cite>rhs</cite>, an exception is raised.</p>
-</dd>
-<dt>AssignType.RHS</dt><dd><p>All fields in <cite>rhs</cite> are assigned. If one of them is not present
-in <cite>lhs</cite>, an exception is raised.</p>
-</dd>
-<dt>AssignType.ALL</dt><dd><p>Assume that both structures have the same layouts. All fields present
-in <cite>lhs</cite> or <cite>rhs</cite> are assigned.</p>
+<dt>AssignType</dt><dd><p>Fields are determined from available ones in <cite>lhs</cite> and <cite>rhs</cite>,
+according to the chosen <cite>AssignType</cite> constant.</p>
 </dd>
 <dt>Mapping</dt><dd><p>Keys are field names, values follow the format for <cite>fields</cite>.</p>
 </dd>
@@ -392,7 +394,8 @@ in <cite>lhs</cite> or <cite>rhs</cite> are assigned.</p>
 </dd>
 <dt class="field-even">Returns<span class="colon">:</span></dt>
 <dd class="field-even"><dl class="simple">
-<dt>Iterable[Assign]</dt><dd><p>Generated assignment statements.</p>
+<dt>Iterable[Assign]</dt><dd><p>Generated assignment statements, which should be added to an Amaranth
+control domain.</p>
 </dd>
 </dl>
 </dd>
@@ -403,6 +406,11 @@ in <cite>lhs</cite> or <cite>rhs</cite> are assigned.</p>
 </dl>
 </dd>
 </dl>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Be careful when passing <cite>View</cite>s with non-<cite>Signal</cite> underlying values,
+as they get duplicated for every field assigned.</p>
+</div>
 </dd></dl>
 
 </section>
@@ -1752,7 +1760,7 @@ see <cite>HardwareLogger.top_assertion</cite>.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 19:23 2026-12-19.
+      <span class="lastupdated">Last updated on 15:26 2026-12-20.
       </span></p>
   </div>
 

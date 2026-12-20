@@ -492,6 +492,13 @@ of one of the predefined levels.</p>
 <dt class="sig sig-object py" id="transactron.testing.method_mock.MethodMock">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.method_mock.</span></span><span class="sig-name descname"><span class="pre">MethodMock</span></span><a class="headerlink" href="#transactron.testing.method_mock.MethodMock" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Method mock object.</p>
+<p>Low level implementation of a method mock. Mocks should be created using
+<cite>def_method_mock</cite> and <cite>def_method_mocks</cite>, which return <cite>MethodMock</cite>
+objects.</p>
+<p>Mock instances are automatically discovered by the simulator when using
+<cite>TestCaseWithSimulator</cite>. In case the discovery is not possible or
+not wanted, they can be added to <cite>PysimSimulator</cite> using <cite>add_mock</cite>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.method_mock.MethodMock.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">adapter:</span> <span class="pre">~transactron.lib.adapters.AdapterBase,</span> <span class="pre">function:</span> <span class="pre">~collections.abc.Callable[[...],</span> <span class="pre">~transactron.utils.typing.NameIntDict</span> <span class="pre">|</span> <span class="pre">None],</span> <span class="pre">*,</span> <span class="pre">validate_arguments:</span> <span class="pre">~collections.abc.Callable[[...],</span> <span class="pre">bool]</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None,</span> <span class="pre">enable:</span> <span class="pre">~collections.abc.Callable[[],</span> <span class="pre">bool]</span> <span class="pre">=</span> <span class="pre">&lt;function</span> <span class="pre">MethodMock.&lt;lambda&gt;&gt;,</span> <span class="pre">delay:</span> <span class="pre">float</span> <span class="pre">=</span> <span class="pre">0,</span> <span class="pre">**kwargs:</span> <span class="pre">~typing.Unpack[~transactron.core.body.AdapterBodyParams]</span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.method_mock.MethodMock.__init__" title="Link to this definition"></a></dt>
@@ -500,7 +507,30 @@ of one of the predefined levels.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.method_mock.MethodMock.effect">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">effect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">effect</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.method_mock.MethodMock.effect" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Register an effect of the method mock.</p>
+<p>Method mock functions should be idempotent: multiple calls (with no
+state change in between) should lead to the same result. This is
+because Transactron method results are computed combinationally,
+and therefore the same method body might be reevaluated multiple
+times in a single clock cycle with different intermediate values of
+the inputs. In order to change state in a method mock body, the code
+modifying the state should be wrapped by a function passed to
+<cite>effect</cite>. Such an effect function will be called once per cycle,
+after combinational signal propagation.</p>
+<p>Typically, <cite>effect</cite> is used as a decorator. It can also be used
+directly on a function defined in different way, e.g. a lambda.
+It can be called multiple times from a single mock – the effect
+functions will then be executed in sequence.</p>
+<p class="rubric">Examples</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@def_method_mock</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">target</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+    <span class="nd">@MethodMock</span><span class="o">.</span><span class="n">effect</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_</span><span class="p">():</span>
+        <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"ret"</span><span class="p">:</span> <span class="n">value</span> <span class="o">+</span> <span class="mi">42</span><span class="p">}</span>
+</pre></div>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.method_mock.MethodMock.effect_process">
@@ -522,7 +552,8 @@ of one of the predefined levels.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="transactron.testing.method_mock.def_method_mock">
 <span class="sig-prename descclassname"><span class="pre">transactron.testing.method_mock.</span></span><span class="sig-name descname"><span class="pre">def_method_mock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tb_getter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="transactron.utils.html#transactron.utils.typing.NameIntDict" title="transactron.utils.typing.NameIntDict"><span class="pre">NameIntDict</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#transactron.testing.method_mock.MethodMock" title="transactron.testing.method_mock.MethodMock"><span class="pre">MethodMock</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#transactron.testing.method_mock.def_method_mock" title="Link to this definition"></a></dt>
-<dd><p>Decorator function to create method mock handlers. It should be applied on
+<dd><p>Define a method mock.</p>
+<p>Decorator function to create method mock handlers. It should be applied on
 a function which describes functionality which we want to invoke on method call.
 This function will be called on every clock cycle when the method is active,
 and also on combinational changes to inputs.</p>
@@ -559,7 +590,8 @@ between different mocks and testbench processes.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="transactron.testing.method_mock.def_method_mocks">
 <span class="sig-prename descclassname"><span class="pre">transactron.testing.method_mock.</span></span><span class="sig-name descname"><span class="pre">def_method_mocks</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tb_getter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.NestedCollection" title="transactron.utils.transactron_helpers.NestedCollection"><span class="pre">NestedCollection</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.NestedCollection" title="transactron.utils.transactron_helpers.NestedCollection"><span class="pre">NestedCollection</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="transactron.utils.html#transactron.utils.typing.NameIntDict" title="transactron.utils.typing.NameIntDict"><span class="pre">NameIntDict</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference internal" href="#transactron.testing.method_mock.MethodMock" title="transactron.testing.method_mock.MethodMock"><span class="pre">MethodMock</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#transactron.testing.method_mock.def_method_mocks" title="Link to this definition"></a></dt>
-<dd><p>Decorator function for defining multiple method mocks for similar function
+<dd><p>Define multiple, similar method mocks.</p>
+<p>Decorator function for defining multiple method mocks for similar function
 definitions. Should be used like <code class="docutils literal notranslate"><span class="pre">def_method_mock</span></code>, but on lists or
 dicts of <code class="docutils literal notranslate"><span class="pre">TestbenchIO</span></code> objects. The decorated function will receive
 additional positional arguments depending on the index of the mocked
@@ -673,6 +705,7 @@ between different mocks and testbench processes.</p>
 <dt class="sig sig-object py" id="transactron.testing.simulator.PysimSimulator">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.simulator.</span></span><span class="sig-name descname"><span class="pre">PysimSimulator</span></span><a class="headerlink" href="#transactron.testing.simulator.PysimSimulator" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/simulator.html#amaranth.sim.Simulator" title="(in Amaranth language &amp; toolchain v0.5.4)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Simulator</span></code></a></p>
+<p>Simulator for Transactron designs.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.simulator.PysimSimulator.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">module</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">HasElaborate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_cycles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">100000.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add_transaction_module</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">traces_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clk_period</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.simulator.PysimSimulator.__init__" title="Link to this definition"></a></dt>
@@ -681,7 +714,11 @@ between different mocks and testbench processes.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.simulator.PysimSimulator.add_mock">
 <span class="sig-name descname"><span class="pre">add_mock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">val</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.method_mock.MethodMock" title="transactron.testing.method_mock.MethodMock"><span class="pre">MethodMock</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.simulator.PysimSimulator.add_mock" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Adds a method mock to the simulation.</p>
+<p>Method mocks allow to provide a method implementation using Python
+code. To create a method mock, use <cite>def_method_mock</cite> or
+<cite>def_method_mocks</cite>.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.simulator.PysimSimulator.run">
@@ -793,10 +830,37 @@ executing. It is equivalent to:</p>
 <dt class="sig sig-object py" id="transactron.testing.test_circuit.SimpleTestCircuit">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.test_circuit.</span></span><span class="sig-name descname"><span class="pre">SimpleTestCircuit</span></span><a class="headerlink" href="#transactron.testing.test_circuit.SimpleTestCircuit" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Elaboratable</span></code>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a></p>
+<p>Circuit wrapper for writing testbenches for Transactron components.</p>
+<p>Creates a <cite>TestbenchIO</cite> and an adapter for methods in a Transactron
+component, as listed by <cite>interface_members</cite>:</p>
+<ul class="simple">
+<li><p>For provided methods, <cite>AdapterTrans</cite> is created, which allows to call
+them from a testbench.</p></li>
+<li><p>For required methods, <cite>Adapter</cite> is created, which allows to mock
+the method.</p></li>
+</ul>
+<p>For a method to be considered required, it needs to be annotated with
+<cite>Required</cite>, or (when nesting) under odd number of <cite>Required</cite> annotations.
+Otherwise, it’s considered required.</p>
+<p>The created <cite>TestbenchIO</cite> wrappers can be accessed the same way as the
+original methods, including the nested ones. For example, a method
+accessed with the expression <cite>dut.foo[42].bar</cite> gets a <cite>TestbenchIO</cite>
+accessed with <cite>SimpleTestCircuit(dut).foo[42].bar</cite>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.test_circuit.SimpleTestCircuit.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dut</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.test_circuit.SimpleTestCircuit.__init__" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>dut: HasElaborate</strong></dt><dd><p>Component to wrap.</p>
+</dd>
+<dt><strong>exclude: Iterable[str], optional</strong></dt><dd><p>Attribute names to be excluded from automatic <cite>TestbenchIO</cite>
+generation.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.test_circuit.SimpleTestCircuit.debug_signals">
@@ -1328,6 +1392,13 @@ methods were not enabled. In case we only want to focus on the cycles when one o
 <dt class="sig sig-object py" id="transactron.testing.MethodMock">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.</span></span><span class="sig-name descname"><span class="pre">MethodMock</span></span><a class="headerlink" href="#transactron.testing.MethodMock" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Method mock object.</p>
+<p>Low level implementation of a method mock. Mocks should be created using
+<cite>def_method_mock</cite> and <cite>def_method_mocks</cite>, which return <cite>MethodMock</cite>
+objects.</p>
+<p>Mock instances are automatically discovered by the simulator when using
+<cite>TestCaseWithSimulator</cite>. In case the discovery is not possible or
+not wanted, they can be added to <cite>PysimSimulator</cite> using <cite>add_mock</cite>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.MethodMock.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="pre">adapter:</span> <span class="pre">~transactron.lib.adapters.AdapterBase,</span> <span class="pre">function:</span> <span class="pre">~collections.abc.Callable[[...],</span> <span class="pre">~transactron.utils.typing.NameIntDict</span> <span class="pre">|</span> <span class="pre">None],</span> <span class="pre">*,</span> <span class="pre">validate_arguments:</span> <span class="pre">~collections.abc.Callable[[...],</span> <span class="pre">bool]</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None,</span> <span class="pre">enable:</span> <span class="pre">~collections.abc.Callable[[],</span> <span class="pre">bool]</span> <span class="pre">=</span> <span class="pre">&lt;function</span> <span class="pre">MethodMock.&lt;lambda&gt;&gt;,</span> <span class="pre">delay:</span> <span class="pre">float</span> <span class="pre">=</span> <span class="pre">0,</span> <span class="pre">**kwargs:</span> <span class="pre">~typing.Unpack[~transactron.core.body.AdapterBodyParams]</span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.MethodMock.__init__" title="Link to this definition"></a></dt>
@@ -1336,7 +1407,30 @@ methods were not enabled. In case we only want to focus on the cycles when one o
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.MethodMock.effect">
 <span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">effect</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">effect</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.MethodMock.effect" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Register an effect of the method mock.</p>
+<p>Method mock functions should be idempotent: multiple calls (with no
+state change in between) should lead to the same result. This is
+because Transactron method results are computed combinationally,
+and therefore the same method body might be reevaluated multiple
+times in a single clock cycle with different intermediate values of
+the inputs. In order to change state in a method mock body, the code
+modifying the state should be wrapped by a function passed to
+<cite>effect</cite>. Such an effect function will be called once per cycle,
+after combinational signal propagation.</p>
+<p>Typically, <cite>effect</cite> is used as a decorator. It can also be used
+directly on a function defined in different way, e.g. a lambda.
+It can be called multiple times from a single mock – the effect
+functions will then be executed in sequence.</p>
+<p class="rubric">Examples</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="nd">@def_method_mock</span><span class="p">(</span><span class="n">m</span><span class="o">.</span><span class="n">target</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">process</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+    <span class="nd">@MethodMock</span><span class="o">.</span><span class="n">effect</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_</span><span class="p">():</span>
+        <span class="n">queue</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">value</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">"ret"</span><span class="p">:</span> <span class="n">value</span> <span class="o">+</span> <span class="mi">42</span><span class="p">}</span>
+</pre></div>
+</div>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.MethodMock.effect_process">
@@ -1408,6 +1502,7 @@ propagates through the simulated circuits.</p>
 <dt class="sig sig-object py" id="transactron.testing.PysimSimulator">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.</span></span><span class="sig-name descname"><span class="pre">PysimSimulator</span></span><a class="headerlink" href="#transactron.testing.PysimSimulator" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://amaranth-lang.org/docs/amaranth/v0.5.4/simulator.html#amaranth.sim.Simulator" title="(in Amaranth language &amp; toolchain v0.5.4)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Simulator</span></code></a></p>
+<p>Simulator for Transactron designs.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.PysimSimulator.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">module</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">HasElaborate</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">max_cycles</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><span class="pre">float</span></a></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">100000.0</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">add_transaction_module</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">traces_file</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">clk_period</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1e-06</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.PysimSimulator.__init__" title="Link to this definition"></a></dt>
@@ -1416,7 +1511,11 @@ propagates through the simulated circuits.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.PysimSimulator.add_mock">
 <span class="sig-name descname"><span class="pre">add_mock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">val</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.method_mock.MethodMock" title="transactron.testing.method_mock.MethodMock"><span class="pre">MethodMock</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.PysimSimulator.add_mock" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><p>Adds a method mock to the simulation.</p>
+<p>Method mocks allow to provide a method implementation using Python
+code. To create a method mock, use <cite>def_method_mock</cite> or
+<cite>def_method_mocks</cite>.</p>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.PysimSimulator.run">
@@ -1460,10 +1559,37 @@ executing. It is equivalent to:</p>
 <dt class="sig sig-object py" id="transactron.testing.SimpleTestCircuit">
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.testing.</span></span><span class="sig-name descname"><span class="pre">SimpleTestCircuit</span></span><a class="headerlink" href="#transactron.testing.SimpleTestCircuit" title="Link to this definition"></a></dt>
 <dd><p>Bases: <code class="xref py py-class docutils literal notranslate"><span class="pre">Elaboratable</span></code>, <a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Generic" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">Generic</span></code></a></p>
+<p>Circuit wrapper for writing testbenches for Transactron components.</p>
+<p>Creates a <cite>TestbenchIO</cite> and an adapter for methods in a Transactron
+component, as listed by <cite>interface_members</cite>:</p>
+<ul class="simple">
+<li><p>For provided methods, <cite>AdapterTrans</cite> is created, which allows to call
+them from a testbench.</p></li>
+<li><p>For required methods, <cite>Adapter</cite> is created, which allows to mock
+the method.</p></li>
+</ul>
+<p>For a method to be considered required, it needs to be annotated with
+<cite>Required</cite>, or (when nesting) under odd number of <cite>Required</cite> annotations.
+Otherwise, it’s considered required.</p>
+<p>The created <cite>TestbenchIO</cite> wrappers can be accessed the same way as the
+original methods, including the nested ones. For example, a method
+accessed with the expression <cite>dut.foo[42].bar</cite> gets a <cite>TestbenchIO</cite>
+accessed with <cite>SimpleTestCircuit(dut).foo[42].bar</cite>.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.SimpleTestCircuit.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">dut</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">T</span></span></em>, <em class="sig-param"><span class="keyword-only-separator o"><abbr title="Keyword-only parameters separator (PEP 3102)"><span class="pre">*</span></abbr></span></em>, <em class="sig-param"><span class="n"><span class="pre">exclude</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Iterable" title="(in Python v3.15)"><span class="pre">Iterable</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">]</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.testing.SimpleTestCircuit.__init__" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>dut: HasElaborate</strong></dt><dd><p>Component to wrap.</p>
+</dd>
+<dt><strong>exclude: Iterable[str], optional</strong></dt><dd><p>Attribute names to be excluded from automatic <cite>TestbenchIO</cite>
+generation.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.testing.SimpleTestCircuit.debug_signals">
@@ -2183,7 +2309,8 @@ are used, the <cite>data</cite> argument should not be provided.</p>
 <dl class="py function">
 <dt class="sig sig-object py" id="transactron.testing.def_method_mock">
 <span class="sig-prename descclassname"><span class="pre">transactron.testing.</span></span><span class="sig-name descname"><span class="pre">def_method_mock</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">tb_getter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="p"><span class="pre">]</span></span><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Any" title="(in Python v3.15)"><span class="pre">Any</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#transactron.testing.testbenchio.TestbenchIO" title="transactron.testing.testbenchio.TestbenchIO"><span class="pre">TestbenchIO</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="o"><span class="pre">**</span></span><span class="n"><span class="pre">kwargs</span></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">...</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="transactron.utils.html#transactron.utils.typing.NameIntDict" title="transactron.utils.typing.NameIntDict"><span class="pre">NameIntDict</span></a><span class="w"> </span><span class="p"><span class="pre">|</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Callable" title="(in Python v3.15)"><span class="pre">Callable</span></a><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">[</span></span><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference internal" href="#transactron.testing.method_mock.MethodMock" title="transactron.testing.method_mock.MethodMock"><span class="pre">MethodMock</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span></span><a class="headerlink" href="#transactron.testing.def_method_mock" title="Link to this definition"></a></dt>
-<dd><p>Decorator function to create method mock handlers. It should be applied on
+<dd><p>Define a method mock.</p>
+<p>Decorator function to create method mock handlers. It should be applied on
 a function which describes functionality which we want to invoke on method call.
 This function will be called on every clock cycle when the method is active,
 and also on combinational changes to inputs.</p>
@@ -2272,7 +2399,7 @@ between different mocks and testbench processes.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 19:23 2026-12-19.
+      <span class="lastupdated">Last updated on 15:26 2026-12-20.
       </span></p>
   </div>
 
