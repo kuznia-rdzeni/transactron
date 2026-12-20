@@ -18,10 +18,25 @@ __all__ = [
 
 
 class AssignType(Enum):
+    """Selects which fields are assigned by `assign`.
+
+    Used in calls of the form `assign(lhs, rhs, fields=assign_type)`.
+
+    If the selected assign type cannot be performed because of missing fields,
+    `assign` raises an exception.
+    """
+
     COMMON = 1
+    """Only common fields are assigned."""
+
     LHS = 2
+    """All fields present in left hand side are assigned."""
+
     RHS = 3
+    """All fields present in right hand side are assigned."""
+
     ALL = 4
+    """Require both left and right hand side to have the same fields."""
 
 
 type AssignFields = AssignType | Iterable[str | int] | Mapping[str | int, AssignFields]
@@ -81,6 +96,14 @@ def assign(
     - Both `lhs` and `rhs` have an explicitly defined shape (e.g. are a
       `Signal`, a field of a `View`).
 
+    The resulting assignment statements should be assigned to an Amaranth
+    control domain.
+
+    Warnings
+    --------
+    Be careful when passing `View`\s with non-`Signal` underlying values,
+    as they get duplicated for every field assigned.
+
     Parameters
     ----------
     lhs : View or Value-castable or dict
@@ -90,17 +113,9 @@ def assign(
     fields : AssignType or Iterable or Mapping, optional
         Determines which fields will be assigned. Possible values:
 
-        AssignType.COMMON
-            Only fields common to `lhs` and `rhs` are assigned.
-        AssignType.LHS
-            All fields in `lhs` are assigned. If one of them is not present
-            in `rhs`, an exception is raised.
-        AssignType.RHS
-            All fields in `rhs` are assigned. If one of them is not present
-            in `lhs`, an exception is raised.
-        AssignType.ALL
-            Assume that both structures have the same layouts. All fields present
-            in `lhs` or `rhs` are assigned.
+        AssignType
+            Fields are determined from available ones in `lhs` and `rhs`,
+            according to the chosen `AssignType` constant.
         Mapping
             Keys are field names, values follow the format for `fields`.
         Iterable
@@ -109,7 +124,8 @@ def assign(
     Returns
     -------
     Iterable[Assign]
-        Generated assignment statements.
+        Generated assignment statements, which should be added to an Amaranth
+        control domain.
 
     Raises
     ------
