@@ -15,6 +15,17 @@ __all__ = ["MethodMock", "def_method_mock", "def_method_mocks"]
 
 
 class MethodMock:
+    """Method mock object.
+
+    Low level implementation of a method mock. Mocks should be created using
+    `def_method_mock` and `def_method_mocks`, which return `MethodMock`
+    objects.
+
+    Mock instances are automatically discovered by the simulator when using
+    `TestCaseWithSimulator`. In case the discovery is not possible or
+    not wanted, they can be added to `PysimSimulator` using `add_mock`.
+    """
+
     def __init__(
         self,
         adapter: AdapterBase,
@@ -42,6 +53,35 @@ class MethodMock:
 
     @staticmethod
     def effect(effect: Callable[[], None]):
+        """Register an effect of the method mock.
+
+        Method mock functions should be idempotent: multiple calls (with no
+        state change in between) should lead to the same result. This is
+        because Transactron method results are computed combinationally,
+        and therefore the same method body might be reevaluated multiple
+        times in a single clock cycle with different intermediate values of
+        the inputs. In order to change state in a method mock body, the code
+        modifying the state should be wrapped by a function passed to
+        `effect`. Such an effect function will be called once per cycle,
+        after combinational signal propagation.
+
+        Typically, `effect` is used as a decorator. It can also be used
+        directly on a function defined in different way, e.g. a lambda.
+        It can be called multiple times from a single mock -- the effect
+        functions will then be executed in sequence.
+
+        Examples
+        --------
+        .. highlight:: python
+        .. code-block:: python
+
+            @def_method_mock(m.target)
+            def process(value):
+                @MethodMock.effect
+                def _():
+                    queue.append(value)
+                return {"ret": value + 42}
+        """
         assert MethodMock._current_mock is not None
         MethodMock._current_mock._effects.append(effect)
 
@@ -130,7 +170,8 @@ def _bind_mock_args(
 def def_method_mock(
     tb_getter: TestbenchIO | Callable[[], TestbenchIO] | Callable[[Any], TestbenchIO], **kwargs
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], MethodMock]]:
-    """
+    """Define a method mock.
+
     Decorator function to create method mock handlers. It should be applied on
     a function which describes functionality which we want to invoke on method call.
     This function will be called on every clock cycle when the method is active,
@@ -200,7 +241,8 @@ def def_method_mocks(
     | Callable[[Any], NestedCollection[TestbenchIO]],
     **kwargs,
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], list[MethodMock]]]:
-    """
+    """Define multiple, similar method mocks.
+
     Decorator function for defining multiple method mocks for similar function
     definitions. Should be used like ``def_method_mock``, but on lists or
     dicts of ``TestbenchIO`` objects. The decorated function will receive
