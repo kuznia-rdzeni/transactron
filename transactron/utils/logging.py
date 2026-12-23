@@ -165,7 +165,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        src_loc = SourceLocation.get(src_loc).local()
+        src_loc = SourceLocation.get(src_loc).relative()
         trigger = Value.cast(trigger).bool()
 
         format_spec: list[LogChunkInfo] = []

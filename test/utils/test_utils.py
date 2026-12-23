@@ -39,8 +39,13 @@ class TestSourceLocation(unittest.TestCase):
     def test_get_tuple(self):
         assert f"{SourceLocation.get(('file.py', 1))}" == "file.py:1"
 
-    def test_local(self):
-        assert str(SourceLocation((os.path.abspath("file.py"), 1)).local()) == "file.py:1"
+    def test_repr(self):
+        loc = SourceLocation(("file.py", 1))
+        assert repr(loc) == "SourceLocation(('file.py', 1))"
+        assert eval(repr(loc)) == loc
+
+    def test_relative(self):
+        assert str(SourceLocation((os.path.abspath("file.py"), 1)).relative()) == "file.py:1"
 
 
 class TestAlignToPowerOfTwo(unittest.TestCase):

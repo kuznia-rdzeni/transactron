@@ -167,12 +167,15 @@ class SourceLocation(tuple[str, int]):
         """
         return SourceLocation(tracer.get_src_loc(1 + src_loc) if isinstance(src_loc, int) else src_loc)
 
-    def local(self) -> "SourceLocation":
+    def relative(self) -> "SourceLocation":
         """Returns this location with the path relative to the current directory."""
         return SourceLocation((os.path.relpath(self[0]), self[1]))
 
     def __str__(self) -> str:
         return f"{self[0]}:{self[1]}"
+
+    def __repr__(self) -> str:
+        return f"SourceLocation({tuple(self)!r})"
 
 
 @deprecated("Use `SourceLocation.get` instead.")

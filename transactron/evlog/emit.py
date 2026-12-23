@@ -163,7 +163,7 @@ class EventSource:
         record = EmittedEvent(
             source_name=self.name,
             event_type=cls,
-            location=SourceLocation.get(src_loc).local(),
+            location=SourceLocation.get(src_loc).relative(),
             trigger=Value.cast(when).bool(),
             fields=fields,
             statics=statics,

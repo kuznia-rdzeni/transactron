@@ -79,11 +79,11 @@ class ProfileData:
 
         for transaction in method_map.transactions:
             transactions_and_methods[get_id(transaction)] = ProfileInfo(
-                transaction.owned_name, transaction.src_loc.local(), True
+                transaction.owned_name, transaction.src_loc.relative(), True
             )
 
         for method in method_map.methods:
-            transactions_and_methods[get_id(method)] = ProfileInfo(method.owned_name, method.src_loc.local(), False)
+            transactions_and_methods[get_id(method)] = ProfileInfo(method.owned_name, method.src_loc.relative(), False)
             method_parents[get_id(method)] = [get_id(t_or_m) for t_or_m in method_map.method_parents[method]]
             transactions_by_method[get_id(method)] = [
                 get_id(t_or_m) for t_or_m in method_map.transactions_by_method[method]
