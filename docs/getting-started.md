@@ -63,9 +63,9 @@ To use it with a different dev board, an appropriate platform needs to be import
 from transactron import TransactronContextElaboratable
 from amaranth_boards.arty_a7 import ArtyA7_35Platform
 
-ArtyA7_35Platform().build(TransactronContextElaboratable(LedControl()), do_program=True)
+ArtyA7_35Platform().build(TransactronContextElaboratable(lambda: LedControl()), do_program=True)
 ```
-Please notice {py:class}`~transactron.core.context.TransactronContextElaboratable`, which is used to wrap the `LedControl` elaboratable.
+Please notice {py:class}`~transactron.core.context.TransactronContextElaboratable`, which is used to wrap the `LedControl` elaboratable. It is given a function which constructs the elaboratable.
 It provides the context required by Transactron code, including the transaction manager.
 Without the wrapper, synthesis will fail.
 Typically, there should be only one {py:class}`~transactron.core.context.TransactronContextElaboratable` for the entire project.

@@ -448,9 +448,10 @@ class TestExclusiveCallsSimplify:
             return BddNetwork(**functions)
 
         monkeypatch.setattr(transactron.core.manager, "BddNetwork", network)
+        structure: Structure
         for structure in ("elif", "independent"):
             Fragment.get(
-                TransactronContextElaboratable(SimultaneityGraphTestCircuit(*GRAPHS["multi"], structure)), None
+                TransactronContextElaboratable(lambda: SimultaneityGraphTestCircuit(*GRAPHS["multi"], structure)), None
             )
 
         # the transaction enables are the same functions of the call enables, but exclusivity of the enables

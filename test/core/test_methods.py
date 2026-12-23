@@ -8,7 +8,7 @@ from amaranth.lib.data import StructLayout
 from transactron.testing import TestCaseWithSimulator, TestbenchIO, data_layout, SimpleTestCircuit
 
 from transactron import *
-from transactron.utils import MethodStruct
+from transactron.utils import DependencyContext, MethodStruct
 from transactron.lib import *
 
 
@@ -178,7 +178,7 @@ class AdapterCircuit(Elaboratable):
 class TestInvalidMethods(TestCaseWithSimulator):
     def assert_re(self, msg, m):
         with pytest.raises(RuntimeError, match=msg):
-            Fragment.get(TransactronContextElaboratable(m), platform=None)
+            Fragment.get(TransactronContextElaboratable(m, DependencyContext.get()), platform=None)
 
     def test_twice(self):
         class Twice(Elaboratable):
@@ -220,7 +220,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
                 return m
 
-        Fragment.get(TransactronContextElaboratable(Twice()), platform=None)
+        Fragment.get(TransactronContextElaboratable(Twice), platform=None)
 
     def test_twice_nonexclusive_diamond(self):
         class Twice(Elaboratable):
@@ -249,7 +249,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
                 return m
 
-        Fragment.get(TransactronContextElaboratable(Twice()), platform=None)
+        Fragment.get(TransactronContextElaboratable(Twice), platform=None)
 
     def test_twice_nonexclusive_with_unifier(self):
         class TwiceWithUnifier(Elaboratable):
@@ -272,7 +272,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
                 return m
 
-        Fragment.get(TransactronContextElaboratable(TwiceWithUnifier()), platform=None)
+        Fragment.get(TransactronContextElaboratable(TwiceWithUnifier), platform=None)
 
     def test_twice_cond(self):
         class Twice(Elaboratable):
@@ -295,7 +295,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
                 return m
 
-        Fragment.get(TransactronContextElaboratable(Twice()), platform=None)
+        Fragment.get(TransactronContextElaboratable(Twice), platform=None)
 
     def test_diamond(self):
         class Diamond(Elaboratable):
