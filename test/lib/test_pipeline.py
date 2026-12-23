@@ -522,7 +522,7 @@ class TypeMismatchPipeline(Elaboratable):
 
 class TestTypeValidation(TestCaseWithSimulator):
     def test_shape_mismatch_raises(self):
-        with pytest.raises(ValueError, match="not matching"):
+        with pytest.raises(ValueError, match="incompatible shape"):
             with self.run_simulation(TypeMismatchPipeline()):
                 pass
 
