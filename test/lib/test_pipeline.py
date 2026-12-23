@@ -765,3 +765,76 @@ class TestCustomConnector(TestCaseWithSimulator):
 
         with self.run_simulation(m) as sim:
             sim.add_testbench(tester)
+
+
+# ---------------------------------------------------------------------------
+# Custom stage: full power mode
+# ---------------------------------------------------------------------------
+
+
+class CustomStagePipeline(Elaboratable):
+    def __init__(self):
+        self.write = Method(i=[("data", unsigned(8))])
+        self.read = Method(o=[("data", unsigned(8))])
+        self.clear = Method()
+        self.local_clearing = Signal()
+
+    def elaborate(self, platform):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+
+        m.submodules.pipeline = p = PipelineBuilder()
+        p.add_external(self.write)
+
+        @p.custom_stage()
+        def _(output_names: set[str]):
+            assert output_names == {"data2"}
+            input_shapes = yield {"data"}
+            assert input_shapes == {"data": unsigned(8)}
+            m, pull, push = yield {"data2": unsigned(8)}
+
+            data = Signal(unsigned(8))
+            with Transaction().body(m, ready=data == 0):
+                m.d.sync += data.eq(pull(m))
+
+            with Transaction().body(m, ready=data != 0):
+                push(m, data2=data)
+                m.d.sync += data.eq(data - 1)
+
+            clear_local = Method()
+
+            @def_method(m, clear_local)
+            def _():
+                m.d.sync += self.local_clearing.eq(1)
+
+            return [clear_local]
+
+        @p.stage(m, o=[("data", unsigned(8))])
+        def _(data2):
+            return {"data": data2}
+
+        p.add_external(self.read)
+        p.finalize()
+
+        self.clear.provide(p.clear)
+
+        return m
+
+
+class TestCustomStage(TestCaseWithSimulator):
+    def test_custom_stage(self):
+        dut = CustomStagePipeline()
+        m = SimpleTestCircuit(dut)
+
+        async def tester(sim: TestbenchContext):
+            await m.write.call(sim, data=3)
+            assert (await m.read.call(sim)).data == 3
+            assert (await m.read.call(sim)).data == 2
+            assert (await m.read.call(sim)).data == 1
+            assert await m.read.call_try(sim) is None
+
+            await m.clear.call(sim)
+            assert sim.get(dut.local_clearing)
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(tester)

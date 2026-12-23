@@ -201,7 +201,12 @@ class _TransposedNode(_PipelineNodeProtocol):
 # PipelineBuilder
 # ---------------------------------------------------------------------------
 
-type _StageGenerator = Callable[[set[str]], Generator[Any, Any, list[Method]]]
+type _StageGenerator = Callable[
+    [set[str]],
+    Generator[
+        set[str] | Mapping[str, ShapeLike], Mapping[str, ShapeLike] | tuple[TModule, Method, Method], list[Method]
+    ],
+]
 
 
 class PipelineBuilder(Elaboratable):
