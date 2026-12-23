@@ -6,7 +6,7 @@ from dataclasses_json import dataclass_json
 from amaranth import *
 from amaranth_types import ModuleLike, ValueLike
 
-from transactron.utils.transactron_helpers import SrcLoc, get_src_loc, local_src_loc
+from transactron.utils.transactron_helpers import SrcLoc, SourceLocation
 from transactron.utils.dependencies import DependencyContext, ListKey
 
 
@@ -54,7 +54,7 @@ class LogRecordInfo:
     format_spec: list[LogChunkInfo]
     """List of chunks that make up the formatted message."""
 
-    location: SrcLoc
+    location: SourceLocation
     """Source location of the log."""
 
     def format(self, *args: int) -> str:
@@ -165,7 +165,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        src_loc = local_src_loc(get_src_loc(src_loc))
+        src_loc = SourceLocation.get(src_loc).relative()
         trigger = Value.cast(trigger).bool()
 
         format_spec: list[LogChunkInfo] = []
@@ -197,7 +197,7 @@ class HardwareLogger:
 
         See `HardwareLogger.top_log` function for more details.
         """
-        self.top_log(logging.DEBUG, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.top_log(logging.DEBUG, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def top_info(
         self, trigger: ValueLike, format: str, *args: ValueLike, src_loc: int | SrcLoc = 0, **kwargs: ValueLike
@@ -206,7 +206,7 @@ class HardwareLogger:
 
         See `HardwareLogger.top_log` function for more details.
         """
-        self.top_log(logging.INFO, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.top_log(logging.INFO, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def top_warning(
         self, trigger: ValueLike, format: str, *args: ValueLike, src_loc: int | SrcLoc = 0, **kwargs: ValueLike
@@ -215,7 +215,7 @@ class HardwareLogger:
 
         See `HardwareLogger.top_log` function for more details.
         """
-        self.top_log(logging.WARNING, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.top_log(logging.WARNING, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def top_error(
         self, trigger: ValueLike, format: str, *args: ValueLike, src_loc: int | SrcLoc = 0, **kwargs: ValueLike
@@ -224,7 +224,7 @@ class HardwareLogger:
 
         See `HardwareLogger.top_log` function for more details.
         """
-        self.top_log(logging.ERROR, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.top_log(logging.ERROR, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def top_assertion(
         self, value: ValueLike, format: str, *args: ValueLike, src_loc: int | SrcLoc = 0, **kwargs: ValueLike
@@ -236,7 +236,7 @@ class HardwareLogger:
 
         See `HardwareLogger.assertion` function for more details.
         """
-        self.top_error(~Value.cast(value).bool(), format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.top_error(~Value.cast(value).bool(), format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def log(
         self,
@@ -267,7 +267,7 @@ class HardwareLogger:
         """
         trigger_signal = Signal()
         m.d.comb += trigger_signal.eq(Value.cast(trigger).bool())
-        self.top_log(level, trigger_signal, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.top_log(level, trigger_signal, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def debug(
         self,
@@ -282,7 +282,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        self.log(m, logging.DEBUG, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.log(m, logging.DEBUG, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def info(
         self,
@@ -297,7 +297,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        self.log(m, logging.INFO, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.log(m, logging.INFO, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def warning(
         self,
@@ -312,7 +312,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        self.log(m, logging.WARNING, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.log(m, logging.WARNING, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def error(
         self,
@@ -330,7 +330,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        self.log(m, logging.ERROR, trigger, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.log(m, logging.ERROR, trigger, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
     def assertion(
         self,
@@ -351,7 +351,7 @@ class HardwareLogger:
 
         See `HardwareLogger.log` function for more details.
         """
-        self.error(m, ~Value.cast(value).bool(), format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+        self.error(m, ~Value.cast(value).bool(), format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
 
 def top_assertion(
@@ -367,7 +367,7 @@ def top_assertion(
     This is a short form, for use in generic code. For general use,
     see `HardwareLogger.top_assertion`.
     """
-    HardwareLogger(name).top_assertion(value, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+    HardwareLogger(name).top_assertion(value, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
 
 def assertion(
@@ -384,7 +384,7 @@ def assertion(
     This is a short form, for use in generic code. For general use,
     see `HardwareLogger.assertion`.
     """
-    HardwareLogger(name).assertion(m, value, format, *args, src_loc=get_src_loc(src_loc), **kwargs)
+    HardwareLogger(name).assertion(m, value, format, *args, src_loc=SourceLocation.get(src_loc), **kwargs)
 
 
 def get_log_records(level: LogLevel, namespace_regexp: str = ".*") -> list[LogRecord]:

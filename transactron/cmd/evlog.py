@@ -66,8 +66,7 @@ def print_schema(log: EventLog, out):
     for idx, site in enumerate(log.schema.sites):
         fields = ", ".join(f"{field.name}[{field.width}]" for field in site.fields)
         statics = "".join(f" {name}={value}" for name, value in site.statics.items())
-        location = f"{site.location[0]}:{site.location[1]}"
-        print(f"{idx:>4} {site.source_name} {site.event_name} ({fields}){statics}  [{location}]", file=out)
+        print(f"{idx:>4} {site.source_name} {site.event_name} ({fields}){statics}  [{site.location}]", file=out)
 
 
 def print_events(log: EventLog, out, *, mode: str, name_filter: str | None, cycles: str | None):

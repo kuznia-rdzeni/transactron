@@ -7,7 +7,7 @@ from collections.abc import Iterator
 
 from transactron.utils.typing import DebugBundle
 from transactron.utils.dependencies import DependencyContext
-from transactron.utils.transactron_helpers import get_caller_class_name, get_src_loc
+from transactron.utils.transactron_helpers import get_caller_class_name, SourceLocation
 from transactron.utils.logging import HardwareLogger
 from .keys import *
 from contextlib import contextmanager
@@ -76,7 +76,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        super().__init__(src_loc=get_src_loc(src_loc))
+        super().__init__(src_loc=SourceLocation.get(src_loc))
         self.owner, owner_name = get_caller_class_name(default="$transaction")
         self.name = name or tracer.get_var_name(depth=2, default=owner_name)
         DependencyContext.get().add_dependency(TransactionsKey(), self)

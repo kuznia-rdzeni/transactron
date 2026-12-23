@@ -10,7 +10,7 @@ from transactron.utils.amaranth_ext.elaboratables import OneHotMux
 from transactron.utils.amaranth_ext.coding import Encoder
 from transactron.core import TModule
 
-from .. import get_src_loc
+from .. import SourceLocation
 from amaranth_types.types import ShapeLike, ValueLike
 import amaranth_types.memory as amemory
 
@@ -29,7 +29,7 @@ class ReadPort:
         transparent_for: Iterable[Any] = (),
         src_loc=0,
     ):
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.transparent_for = transparent_for
         self.en = Signal(init=1)
         self.addr = Signal(range(memory.depth))
@@ -45,7 +45,7 @@ class WritePort:
         granularity: int | None = None,
         src_loc=0,
     ):
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
 
         shape = memory.shape
         if granularity is None:

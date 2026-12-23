@@ -1,7 +1,7 @@
 from amaranth import *
 from amaranth_types import ValueLike, ModuleLike, HasElaborate
 
-from transactron.utils.transactron_helpers import get_src_loc
+from transactron.utils.transactron_helpers import SourceLocation
 from transactron.utils.typing import ReturnDict
 from ..core import *
 from ..utils import SrcLoc
@@ -113,7 +113,7 @@ class MethodMap(Elaboratable, TransformerOneTarget):
         if o_transform is None:
             o_transform = (o_layout, lambda _, x: x)
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.target = Method(i=i_layout, o=o_layout, src_loc=src_loc)
         self.method = Method(i=i_transform[0], o=o_transform[0], src_loc=src_loc)
         self.i_fun = i_transform[1]
@@ -140,7 +140,7 @@ class MethodMap(Elaboratable, TransformerOneTarget):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = MethodMap(
             target.layout_in, target.layout_out, i_transform=i_transform, o_transform=o_transform, src_loc=src_loc
         )
@@ -204,7 +204,7 @@ class MethodFilter(Elaboratable, TransformerOneTarget):
             Alternatively, the source location to use instead of the default.
         """
         self.use_condition = use_condition
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.target = Method(i=i_layout, o=o_layout, src_loc=src_loc)
         self.method = Method(i=i_layout, o=o_layout, src_loc=src_loc)
         self.condition = condition
@@ -236,7 +236,7 @@ class MethodFilter(Elaboratable, TransformerOneTarget):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = MethodFilter(
             target.layout_in, target.layout_out, condition, default, use_condition=use_condition, src_loc=src_loc
         )
@@ -303,7 +303,7 @@ class MethodProduct(Elaboratable, Unifier):
         if combiner is None:
             combiner = (o_layouts[0], lambda _, x: x[0])
         self.combiner = combiner
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.targets = [Method(i=i_layout, o=o_layout, src_loc=src_loc) for o_layout in o_layouts]
         self.method = Method(i=i_layout, o=combiner[0], src_loc=src_loc)
 
@@ -326,7 +326,7 @@ class MethodProduct(Elaboratable, Unifier):
             Alternatively, the source location to use instead of the default.
         """
         targets = list(targets)
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = MethodProduct(
             i_layout=targets[0].layout_in,
             o_layouts=[target.layout_out for target in targets],
@@ -387,7 +387,7 @@ class MethodTryProduct(Elaboratable, Unifier):
         if combiner is None:
             combiner = ([], lambda _, __: {})
         self.combiner = combiner
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.targets = [Method(i=i_layout, o=o_layout, src_loc=self.src_loc) for o_layout in o_layouts]
         self.method = Method(i=i_layout, o=combiner[0], src_loc=self.src_loc)
 
@@ -410,7 +410,7 @@ class MethodTryProduct(Elaboratable, Unifier):
             Alternatively, the source location to use instead of the default.
         """
         targets = list(targets)
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = MethodTryProduct(
             targets[0].layout_in, [target.layout_out for target in targets], combiner, src_loc=src_loc
         )
@@ -453,7 +453,7 @@ class Collector(Elaboratable, Unifier):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.targets = Methods(count, o=o_layout, src_loc=self.src_loc)
         self.method = Method(o=o_layout, src_loc=self.src_loc)
 
@@ -469,7 +469,7 @@ class Collector(Elaboratable, Unifier):
             Alternatively, the source location to use instead of the default.
         """
         targets = list(targets)
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = Collector(len(targets), targets[0].layout_out, src_loc=src_loc)
         provide(tr.targets, targets)
         return tr
@@ -507,7 +507,7 @@ class NonexclusiveWrapper(Elaboratable, TransformerOneTarget):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.target = Method(i=i_layout, o=o_layout, src_loc=src_loc)
         self.method = Method(i=i_layout, o=o_layout, src_loc=src_loc)
 
@@ -522,7 +522,7 @@ class NonexclusiveWrapper(Elaboratable, TransformerOneTarget):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = NonexclusiveWrapper(target.layout_in, target.layout_out, src_loc=src_loc)
         tr.target.provide(target)
         return tr
@@ -560,7 +560,7 @@ class AlwaysReadyWrapper(Elaboratable, TransformerOneTarget):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.target = Method(i=i_layout, o=o_layout, src_loc=src_loc)
         self.method = Method(i=i_layout, o=o_layout, src_loc=src_loc)
 
@@ -575,7 +575,7 @@ class AlwaysReadyWrapper(Elaboratable, TransformerOneTarget):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         tr = AlwaysReadyWrapper(target.layout_in, target.layout_out, src_loc=src_loc)
         tr.target.provide(target)
         return tr
