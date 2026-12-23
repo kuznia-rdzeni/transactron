@@ -1383,6 +1383,11 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="transactron.utils.html#module-transactron.utils.transactron_helpers">transactron.utils.transactron_helpers module</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.NestedCollection"><code class="docutils literal notranslate"><span class="pre">NestedCollection</span></code></a></li>
+<li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.SourceLocation"><code class="docutils literal notranslate"><span class="pre">SourceLocation</span></code></a><ul>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.SourceLocation.get"><code class="docutils literal notranslate"><span class="pre">SourceLocation.get()</span></code></a></li>
+<li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.SourceLocation.relative"><code class="docutils literal notranslate"><span class="pre">SourceLocation.relative()</span></code></a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.UniformObject"><code class="docutils literal notranslate"><span class="pre">UniformObject</span></code></a><ul>
 <li class="toctree-l4"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.UniformObject.__init__"><code class="docutils literal notranslate"><span class="pre">UniformObject.__init__()</span></code></a></li>
 </ul>
@@ -1395,7 +1400,6 @@
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.get_caller_class_name"><code class="docutils literal notranslate"><span class="pre">get_caller_class_name()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.get_src_loc"><code class="docutils literal notranslate"><span class="pre">get_src_loc()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.is_nested_collection"><code class="docutils literal notranslate"><span class="pre">is_nested_collection()</span></code></a></li>
-<li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.local_src_loc"><code class="docutils literal notranslate"><span class="pre">local_src_loc()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.longest_common_prefix"><code class="docutils literal notranslate"><span class="pre">longest_common_prefix()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.make_layout"><code class="docutils literal notranslate"><span class="pre">make_layout()</span></code></a></li>
 <li class="toctree-l3"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.method_def_helper"><code class="docutils literal notranslate"><span class="pre">method_def_helper()</span></code></a></li>
@@ -1792,7 +1796,7 @@ numbers.</p>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>name</strong><span class="classifier">str</span></dt><dd><p>The name.</p>
 </dd>
-<dt><strong>src_loc</strong><span class="classifier">SrcLoc</span></dt><dd><p>Source location.</p>
+<dt><strong>src_loc</strong><span class="classifier">SourceLocation</span></dt><dd><p>Source location.</p>
 </dd>
 <dt><strong>is_transaction</strong><span class="classifier">bool</span></dt><dd><p>If true, this object describes a transaction; if false, a method.</p>
 </dd>
@@ -1801,7 +1805,7 @@ numbers.</p>
 </dl>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.profiler.ProfileInfo.__init__">
-<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">src_loc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_transaction</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.profiler.ProfileInfo.__init__" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">src_loc</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.SourceLocation" title="transactron.utils.transactron_helpers.SourceLocation"><span class="pre">SourceLocation</span></a></span></em>, <em class="sig-param"><span class="n"><span class="pre">is_transaction</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#bool" title="(in Python v3.15)"><span class="pre">bool</span></a></span></em><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference external" href="https://docs.python.org/3/builtins/constants.html#None" title="(in Python v3.15)"><span class="pre">None</span></a></span></span><a class="headerlink" href="#transactron.profiler.ProfileInfo.__init__" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -1831,7 +1835,7 @@ numbers.</p>
 
 <dl class="py attribute">
 <dt class="sig sig-object py" id="transactron.profiler.ProfileInfo.src_loc">
-<span class="sig-name descname"><span class="pre">src_loc</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><span class="pre">str</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#transactron.profiler.ProfileInfo.src_loc" title="Link to this definition"></a></dt>
+<span class="sig-name descname"><span class="pre">src_loc</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference internal" href="transactron.utils.html#transactron.utils.transactron_helpers.SourceLocation" title="transactron.utils.transactron_helpers.SourceLocation"><span class="pre">SourceLocation</span></a></span><a class="headerlink" href="#transactron.profiler.ProfileInfo.src_loc" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py method">
@@ -1888,7 +1892,7 @@ numbers.</p>
 <dd class="field-odd"><dl class="simple">
 <dt><strong>name</strong><span class="classifier">str</span></dt><dd><p>The name.</p>
 </dd>
-<dt><strong>src_loc</strong><span class="classifier">SrcLoc</span></dt><dd><p>Source location.</p>
+<dt><strong>src_loc</strong><span class="classifier">SourceLocation</span></dt><dd><p>Source location.</p>
 </dd>
 <dt><strong>locked</strong><span class="classifier">int</span></dt><dd><p>For methods: the number of cycles this method was locked because of
 a disabled call (a call under a false condition). For transactions:
@@ -2836,7 +2840,7 @@ When omitted, each defined method is always ready. Assigned combinationally to t
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 15:31 2026-12-20.
+      <span class="lastupdated">Last updated on 14:19 2026-12-23.
       </span></p>
   </div>
 
