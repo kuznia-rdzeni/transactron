@@ -418,7 +418,6 @@ class PipelineBuilder(Elaboratable):
         name: str | None = None,
         ready: ValueLike = C(1),
         no_dependency: bool = False,
-        transpose: Sequence[str] = (),
         src_loc: int | SrcLoc = 0,
     ) -> Callable:
         """Decorator that registers a function-based pipeline stage.
@@ -503,7 +502,7 @@ class PipelineBuilder(Elaboratable):
                 m=m,
                 method_body=func,
             )
-            self._add_node(node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=src_loc)
+            self._add_node(node, ready, no_dependency=no_dependency, transpose=(), src_loc=src_loc)
 
         return decorator
 
