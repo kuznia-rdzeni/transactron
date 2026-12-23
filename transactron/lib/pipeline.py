@@ -270,9 +270,8 @@ class PipelineBuilder(Elaboratable):
         default_connector : _ConnectorFactory, optional
             If provided, this factory is used to create connectors between stages if
             the :meth:`connector` method was not called. Default: ``Pipe``.
-        src_loc : int | SrcLoc, optional
-            How many stack frames deep the source location is taken from.
-            Alternatively, the source location to use instead of the default.
+        src_loc : int | SrcLoc
+            Source location for debugging. Default: ``0``.
         """
         self.allow_unused: bool = allow_unused
         self.allow_empty: bool = allow_empty
@@ -425,7 +424,6 @@ class PipelineBuilder(Elaboratable):
         name: str | None = None,
         ready: ValueLike = C(1),
         no_dependency: bool = False,
-        transpose: Sequence[str] = (),
         src_loc: int | SrcLoc = 0,
     ) -> Callable:
         """Decorator that registers a function-based pipeline stage.
@@ -510,7 +508,7 @@ class PipelineBuilder(Elaboratable):
                 m=m,
                 method_body=func,
             )
-            self._add_node(node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=src_loc)
+            self._add_node(node, ready, no_dependency=no_dependency, transpose=(), src_loc=src_loc)
 
         return decorator
 
@@ -559,7 +557,7 @@ class PipelineBuilder(Elaboratable):
         Callable
             decorator around the stage descriptor
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
 
         def decorator(func: _StageGenerator):
             self._add_custom_stage(func, src_loc)
