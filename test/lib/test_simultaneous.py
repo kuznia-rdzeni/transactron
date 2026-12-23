@@ -162,3 +162,124 @@ class TestNotRunningConditionCalling(TestCaseWithSimulator):
 
         with self.run_simulation(circ) as sim:
             sim.add_testbench(process)
+
+
+class ConditionUnderIfTestCircuit(Elaboratable):
+    def __init__(self, target: Method, *, nonblocking: bool, use_switch: bool):
+        self.target = target
+        self.source = Method(i=[("en", 1), ("cond", 1)])
+        self.nonblocking = nonblocking
+        self.use_switch = use_switch
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        def body(cond):
+            with condition(m, nonblocking=self.nonblocking) as branch:
+                with branch(cond):
+                    self.target(m)
+
+        @def_method(m, self.source, single_caller=True)
+        def _(en, cond):
+            if self.use_switch:
+                with m.Switch(en):
+                    with m.Case(1):
+                        body(cond)
+            else:
+                with m.If(en):
+                    body(cond)
+
+        return m
+
+
+class TestConditionUnderIf(TestCaseWithSimulator):
+    @pytest.mark.parametrize("nonblocking", [False, True])
+    @pytest.mark.parametrize("use_switch", [False, True])
+    def test_condition_under_if(self, nonblocking: bool, use_switch: bool):
+        target = TestbenchIO(Adapter(i=[]))
+
+        circ = SimpleTestCircuit(
+            ConditionUnderIfTestCircuit(target.adapter.iface, nonblocking=nonblocking, use_switch=use_switch)
+        )
+        m = ModuleConnector(test_circuit=circ, target=target)
+
+        called: bool
+        target_enabled: bool = True
+
+        @def_method_mock(lambda: target, enable=lambda: target_enabled)
+        def target_process():
+            @MethodMock.effect
+            def eff():
+                nonlocal called
+                called = True
+
+        async def process(sim: TestbenchContext):
+            nonlocal called, target_enabled
+            await sim.tick()  # TODO workaround for mocks inactive in first cycle
+            for en, cond, target_enabled in product([0, 1], [0, 1], [False, True]):
+                called = False
+                res = await circ.source.call_try(sim, en=en, cond=cond)
+
+                if not en:
+                    # condition is inside an inactive `If`, it must not block the method
+                    assert res is not None
+                    assert not called
+                elif cond:
+                    assert (res is not None) == target_enabled
+                    assert called == target_enabled
+                else:
+                    assert (res is not None) == nonblocking
+                    assert not called
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(process)
+
+
+class ConditionalConditionTestCircuit(Elaboratable):
+    def __init__(self, target: Method):
+        self.target = target
+        self.source = Method()
+        self.call = Signal()
+        self.cond = Signal()
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        inner = Method()
+
+        @def_method(m, inner)
+        def _():
+            with condition(m) as branch:
+                with branch(self.cond):
+                    self.target(m)
+
+        @def_method(m, self.source)
+        def _():
+            with m.If(self.call):
+                inner(m)
+
+        return m
+
+
+class TestConditionalCondition(TestCaseWithSimulator):
+    def test_conditional_condition(self):
+        target = TestbenchIO(Adapter())
+        dut = ConditionalConditionTestCircuit(target.adapter.iface)
+        circ = SimpleTestCircuit(dut)
+        m = ModuleConnector(test_circuit=circ, target=target)
+
+        async def process(sim: TestbenchContext):
+            for en_src, en_target, call, cond in product([False, True], repeat=4):
+                circ.source.set_enable(sim, en_src)
+                target.set_enable(sim, en_target)
+                sim.set(dut.call, call)
+                sim.set(dut.cond, cond)
+
+                # the inactive call still locks the condition branch
+                assert circ.source.get_done(sim) == (en_src and cond and en_target)
+                assert target.get_done(sim) == (en_src and call and cond and en_target)
+
+                await sim.tick()
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(process)

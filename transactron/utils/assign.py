@@ -18,10 +18,25 @@ __all__ = [
 
 
 class AssignType(Enum):
+    """Selects which fields are assigned by `assign`.
+
+    Used in calls of the form `assign(lhs, rhs, fields=assign_type)`.
+
+    If the selected assign type cannot be performed because of missing fields,
+    `assign` raises an exception.
+    """
+
     COMMON = 1
+    """Only common fields are assigned."""
+
     LHS = 2
+    """All fields present in left hand side are assigned."""
+
     RHS = 3
+    """All fields present in right hand side are assigned."""
+
     ALL = 4
+    """Require both left and right hand side to have the same fields."""
 
 
 type AssignFields = AssignType | Iterable[str | int] | Mapping[str | int, AssignFields]
@@ -81,6 +96,14 @@ def assign(
     - Both `lhs` and `rhs` have an explicitly defined shape (e.g. are a
       `Signal`, a field of a `View`).
 
+    The resulting assignment statements should be assigned to an Amaranth
+    control domain.
+
+    Warnings
+    --------
+    Be careful when passing `View`\s with non-`Signal` underlying values,
+    as they get duplicated for every field assigned.
+
     Parameters
     ----------
     lhs : View or Value-castable or dict
@@ -90,17 +113,9 @@ def assign(
     fields : AssignType or Iterable or Mapping, optional
         Determines which fields will be assigned. Possible values:
 
-        AssignType.COMMON
-            Only fields common to `lhs` and `rhs` are assigned.
-        AssignType.LHS
-            All fields in `lhs` are assigned. If one of them is not present
-            in `rhs`, an exception is raised.
-        AssignType.RHS
-            All fields in `rhs` are assigned. If one of them is not present
-            in `lhs`, an exception is raised.
-        AssignType.ALL
-            Assume that both structures have the same layouts. All fields present
-            in `lhs` or `rhs` are assigned.
+        AssignType
+            Fields are determined from available ones in `lhs` and `rhs`,
+            according to the chosen `AssignType` constant.
         Mapping
             Keys are field names, values follow the format for `fields`.
         Iterable
@@ -109,15 +124,39 @@ def assign(
     Returns
     -------
     Iterable[Assign]
-        Generated assignment statements.
+        Generated assignment statements, which should be added to an Amaranth
+        control domain.
 
     Raises
     ------
     ValueError
         If the assignment can't be safely performed.
     """
+    return _assign(lhs, rhs, fields=fields, lhs_strict=lhs_strict, rhs_strict=rhs_strict, path=())
+
+
+def _assign(
+    lhs: AssignArg,
+    rhs: AssignArg,
+    *,
+    fields: AssignFields,
+    lhs_strict: bool,
+    rhs_strict: bool,
+    path: tuple[str | int, ...],
+) -> Iterable["Assign"]:
     lhs_fields = assign_arg_fields(lhs)
     rhs_fields = assign_arg_fields(rhs)
+
+    # the paths are updated on final single-field structure unwrapping
+    lhs_path = rhs_path = path
+
+    def context() -> str:
+        lhs_subscripts = "".join(f"[{name!r}]" for name in lhs_path)
+        rhs_subscripts = "".join(f"[{name!r}]" for name in rhs_path)
+        return f"(lhs{lhs_subscripts}: {lhs!r}, rhs{rhs_subscripts}: {rhs!r})"
+
+    def sorted_names(names: Iterable[str | int]) -> list[str | int]:
+        return sorted(names, key=str)
 
     def rec_call(name: str | int):
         subfields = fields
@@ -126,12 +165,13 @@ def assign(
         elif isinstance(fields, Iterable):
             subfields = AssignType.ALL
 
-        return assign(
+        return _assign(
             lhs[name],  # type: ignore
             rhs[name],  # type: ignore
             fields=subfields,
             lhs_strict=isinstance(lhs, ValueLike) and not isinstance(lhs[name], int),  # type: ignore
             rhs_strict=isinstance(rhs, ValueLike) and not isinstance(rhs[name], int),  # type: ignore
+            path=(*path, name),
         )
 
     if lhs_fields is not None and rhs_fields is not None:
@@ -163,14 +203,19 @@ def assign(
             names = set(fields)
 
         if not names and (lhs_fields or rhs_fields):
-            raise ValueError(f"There are no common fields in assigment lhs: {lhs_fields} rhs: {rhs_fields}")
+            raise ValueError(
+                f"No fields to assign for fields={fields}, lhs fields: {sorted_names(lhs_fields)}, "
+                f"rhs fields: {sorted_names(rhs_fields)} {context()}"
+            )
+
+        for side, side_fields in [("lhs", lhs_fields), ("rhs", rhs_fields)]:
+            if missing := names - side_fields:
+                raise KeyError(
+                    f"Fields {sorted_names(missing)} not present in {side}, available: {sorted_names(side_fields)}, "
+                    f"requested by fields={fields} {context()}"
+                )
 
         for name in names:
-            if name not in lhs_fields:
-                raise KeyError(f"Field {name} not present in lhs")
-            if name not in rhs_fields:
-                raise KeyError(f"Field {name} not present in rhs")
-
             yield from rec_call(name)
     elif is_union(lhs) and isinstance(rhs, Mapping) or isinstance(lhs, Mapping) and is_union(rhs):
         mapping, union = (lhs, rhs) if isinstance(lhs, Mapping) else (rhs, lhs)
@@ -180,25 +225,33 @@ def assign(
         assert isinstance(union, data.View)
 
         if len(mapping) != 1:
-            raise ValueError(f"Non-singleton mapping on union assignment lhs: {lhs} rhs: {rhs}")
+            raise ValueError(f"Non-singleton mapping on union assignment, keys: {list(mapping)} {context()}")
         name = next(iter(mapping))
 
         if name not in union.shape().members:
-            raise ValueError(f"Field {name} not present in union {union}")
+            raise ValueError(
+                f"Field {name!r} not present in union, available: {sorted_names(union.shape().members)} {context()}"
+            )
+        if isinstance(fields, Mapping) and name not in fields:
+            raise KeyError(f"Union field {name!r} not present in fields={fields} {context()}")
 
         yield from rec_call(name)
     else:
         if not isinstance(fields, AssignType):
-            raise ValueError(f"Fields on assigning non-structures lhs: {lhs} rhs: {rhs}")
+            raise ValueError(f"Explicit fields={fields} given when assigning non-structures {context()}")
         if not isinstance(lhs, ValueLike) or not isinstance(rhs, ValueLike):
-            raise TypeError(f"Unsupported assignment lhs: {lhs} rhs: {rhs}")
+            raise TypeError(f"Unsupported assignment of {type(rhs).__name__} to {type(lhs).__name__} {context()}")
 
         # If a single-value structure, assign its only field
         while lhs_fields is not None and len(lhs_fields) == 1:
-            lhs = lhs[next(iter(lhs_fields))]  # type: ignore
+            name = next(iter(lhs_fields))
+            lhs = lhs[name]  # type: ignore
+            lhs_path = (*lhs_path, name)
             lhs_fields = assign_arg_fields(lhs)
         while rhs_fields is not None and len(rhs_fields) == 1:
-            rhs = rhs[next(iter(rhs_fields))]  # type: ignore
+            name = next(iter(rhs_fields))
+            rhs = rhs[name]  # type: ignore
+            rhs_path = (*rhs_path, name)
             rhs_fields = assign_arg_fields(rhs)
 
         def has_explicit_shape(val: ValueLike):
@@ -211,7 +264,7 @@ def assign(
             and (rhs_strict or has_explicit_shape(rhs))
         ):
             if shape_of(lhs) != shape_of(rhs):
-                raise ValueError(f"Shapes not matching: lhs: {shape_of(lhs)} {lhs!r} rhs: {shape_of(rhs)} {rhs!r}")
+                raise ValueError(f"Shapes not matching: lhs: {shape_of(lhs)} rhs: {shape_of(rhs)} {context()}")
 
         lhs_val = Value.cast(lhs)
         rhs_val = Value.cast(rhs)

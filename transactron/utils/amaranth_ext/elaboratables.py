@@ -354,9 +354,9 @@ class MultiPriorityEncoder(Component):
 
     def _build_tree(self, m: Module, in_sig: Value, start_idx: int):
         assert len(in_sig) > 0
+        outputs_count = min(len(in_sig), self.outputs_count)
         level_outputs = [
-            Signal(Option(range(self.input_width)), name=f"_lvl_out_idx{start_idx}_{i}")
-            for i in range(self.outputs_count)
+            Signal(Option(range(self.input_width)), name=f"_lvl_out_idx{start_idx}_{i}") for i in range(outputs_count)
         ]
         if len(in_sig) == 1:
             with m.If(in_sig):
@@ -371,12 +371,10 @@ class MultiPriorityEncoder(Component):
             l_out = self._build_tree(m, l_in, start_idx + middle)
 
             with m.Switch(Cat(out.valid for out in r_out)):
-                for i in range(self.outputs_count + 1):
+                for i in range(len(r_out) + 1):
                     with m.Case((1 << i) - 1):
-                        for j in range(i):
-                            m.d.comb += level_outputs[j].eq(r_out[j])
-                        for j in range(i, self.outputs_count):
-                            m.d.comb += level_outputs[j].eq(l_out[j - i])
+                        for out, src in zip(level_outputs, r_out[:i] + l_out):
+                            m.d.comb += out.eq(src)
         return level_outputs
 
     def elaborate(self, platform):
@@ -384,7 +382,7 @@ class MultiPriorityEncoder(Component):
 
         level_outputs = self._build_tree(m, self.input, 0)
 
-        for k in range(self.outputs_count):
+        for k in range(len(level_outputs)):
             m.d.comb += self.outputs[k].eq(level_outputs[k])
 
         return m

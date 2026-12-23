@@ -744,8 +744,7 @@ class TestCustomConnector(TestCaseWithSimulator):
             write_res, read_res = await CallTrigger(sim).call(m.write, data=42).call(m.read)
             assert write_res is not None
             assert read_res is None
-            res = await m.read.call_try(sim)
-            assert res is not None
+            res = await m.read.call_must(sim)
             assert res.data == 43
 
         with self.run_simulation(m) as sim:
