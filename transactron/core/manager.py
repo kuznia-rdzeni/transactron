@@ -693,15 +693,15 @@ class TransactionManager(Elaboratable):
             print("")
         print("Calling transactions per method")
         for m, ts in method_map.transactions_by_method.items():
-            print(f"\t{m.owned_name}: {m.src_loc[0]}:{m.src_loc[1]}")
+            print(f"\t{m.owned_name}: {m.src_loc}")
             for t in ts:
-                print(f"\t\t{t.name}: {t.src_loc[0]}:{t.src_loc[1]}")
+                print(f"\t\t{t.name}: {t.src_loc}")
             print("")
         print("Called methods per transaction")
         for t, ms in method_map.methods_by_transaction.items():
-            print(f"\t{t.name}: {t.src_loc[0]}:{t.src_loc[1]}")
+            print(f"\t{t.name}: {t.src_loc}")
             for m in ms:
-                print(f"\t\t{m.owned_name}: {m.src_loc[0]}:{m.src_loc[1]}")
+                print(f"\t\t{m.owned_name}: {m.src_loc}")
             print("")
 
     def visual_graph(self, fragment):

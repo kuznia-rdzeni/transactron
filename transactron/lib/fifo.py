@@ -9,7 +9,7 @@ from transactron.utils.amaranth_ext import mod_incr, rotate_vec_right, rotate_ve
 from transactron.utils.amaranth_ext.functions import const_of
 from transactron.utils.logging import assertion
 from transactron.utils.amaranth_ext.shifter import rotate_left
-from transactron.utils.transactron_helpers import from_method_layout, get_src_loc
+from transactron.utils.transactron_helpers import from_method_layout, SourceLocation
 
 
 __all__ = ["BasicFifo", "Semaphore", "WideFifo"]
@@ -92,7 +92,7 @@ class BasicFifo(Elaboratable):
         self.layout = from_method_layout(layout)
         self.depth = depth
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=self.layout, src_loc=src_loc)
         self.peek = Method(o=self.layout, src_loc=src_loc)
         self.write = Method(i=self.layout, src_loc=src_loc)

@@ -4,9 +4,9 @@ from typing import (
     Protocol,
     runtime_checkable,
 )
-from amaranth_types import SrcLoc
 
 from transactron.graph import Owned
+from transactron.utils.transactron_helpers import SourceLocation
 
 
 __all__ = ["Priority", "TransactionBase"]
@@ -39,12 +39,12 @@ class Relation[T: TransactionBase](RelationBase[T]):
 
 @runtime_checkable
 class TransactionBase[T: TransactionBase](Owned, Protocol):
-    src_loc: SrcLoc
+    src_loc: SourceLocation
     relations: list[RelationBase[T]]
     simultaneous_list: list[T]
     independent_list: list[T]
 
-    def __init__(self, *, src_loc: SrcLoc):
+    def __init__(self, *, src_loc: SourceLocation):
         self.src_loc = src_loc
         self.relations = []
         self.simultaneous_list = []

@@ -1,7 +1,7 @@
 from amaranth import *
 from amaranth_types import ValueLike
 
-from ..utils import SrcLoc, get_src_loc
+from ..utils import SrcLoc, SourceLocation
 from ..core import TModule, Transaction, Body
 from contextlib import contextmanager
 
@@ -76,7 +76,7 @@ def condition(m: TModule, *, nonblocking: bool = False, priority: bool = False):
         nonlocal last
         if last:
             raise RuntimeError("Condition clause added after catch-all")
-        with add_transaction(m, cond if cond is not None else ~Cat(*conds).any(), get_src_loc(src_loc)):
+        with add_transaction(m, cond if cond is not None else ~Cat(*conds).any(), SourceLocation.get(src_loc)):
             yield
         if cond is None:
             last = True
@@ -95,7 +95,7 @@ def condition(m: TModule, *, nonblocking: bool = False, priority: bool = False):
         extra_m = m
         if under_ctrl:
             m.submodules += (extra_m := TModule())
-        with add_transaction(extra_m, ~active | nonblocking & ~Cat(*conds).any(), get_src_loc(1)):
+        with add_transaction(extra_m, ~active | nonblocking & ~Cat(*conds).any(), SourceLocation.get(1)):
             pass
 
     this.simultaneous_alternatives(*transactions)
