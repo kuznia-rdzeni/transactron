@@ -4,12 +4,13 @@ from contextlib import ExitStack
 from itertools import product
 from typing import Literal
 from amaranth import *
+from amaranth.back import rtlil
 from amaranth.sim import *
 from transactron.testing.method_mock import MethodMock, def_method_mock
 from transactron.testing.testbenchio import TestbenchIO
 
 import transactron.core.manager
-from transactron.utils import Bdd, BddNetwork, ModuleConnector
+from transactron.utils import Bdd, BddNetwork, DependencyContext, DependencyManager, ModuleConnector
 
 from transactron.testing import SimpleTestCircuit, TestCaseWithSimulator, TestbenchContext
 
@@ -457,6 +458,18 @@ class TestExclusiveCallsSimplify:
         # is known for "elif" and allows to simplify them
         elif_size, independent_size = sizes
         assert elif_size < independent_size
+
+
+class TestDeterministicGeneration:
+    @pytest.mark.parametrize("graph", GRAPHS)
+    def test_deterministic_generation(self, graph: str):
+        def generate() -> str:
+            dut = SimultaneityGraphTestCircuit(*GRAPHS[graph])
+            with DependencyContext(DependencyManager()):
+                fragment = Fragment.get(TransactronContextElaboratable(dut), None)
+                return rtlil.convert(fragment, ports=[dut.ready, dut.conds, dut.runs, dut.call_runs])
+
+        assert len({generate() for _ in range(10)}) == 1
 
 
 class HelperConnect(Elaboratable):

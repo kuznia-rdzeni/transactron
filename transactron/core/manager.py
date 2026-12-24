@@ -380,7 +380,7 @@ class TransactionManager(Elaboratable):
     @staticmethod
     def _group_enables(
         care: Bdd,
-        group: frozenset[TBody],
+        group: Collection[TBody],
         edges: Iterable[tuple[TBody, Bdd, TBody, Bdd]],
     ) -> dict[TBody, Bdd]:
         """Computes when the transactions in a merged group are enabled.
@@ -425,7 +425,7 @@ class TransactionManager(Elaboratable):
         method_map: MethodMap,
         bdds: BddManager,
         edge_ends: Iterable[SimultaneityEdgeEnds],
-        groups: Iterable[frozenset[TBody]],
+        groups: Iterable[Collection[TBody]],
     ) -> dict[TBody, Bdd]:
         """Computes the enables of transactions in merged groups, see `_group_enables`."""
         edge_ends = list(edge_ends)
@@ -453,7 +453,7 @@ class TransactionManager(Elaboratable):
         m: TModule,
         method_map: MethodMap,
         edge_ends: Iterable[SimultaneityEdgeEnds],
-        groups: Iterable[frozenset[TBody]],
+        groups: Iterable[Collection[TBody]],
     ) -> dict[TBody, Value]:
         """Generates a circuit computing the enables of transactions in merged groups.
 
@@ -542,10 +542,14 @@ class TransactionManager(Elaboratable):
         def maximal(group: frozenset[TBody]):
             return not any(group.issubset(group2) and group != group2 for group2 in tr_simultaneous)
 
-        final_simultaneous = set(filter(maximal, tr_simultaneous))
+        # iteration order of sets of bodies differs between runs, definition order doesn't
+        final_simultaneous = sorted(
+            (tuple(sorted(group, key=lambda tr: tr.def_order)) for group in filter(maximal, tr_simultaneous)),
+            key=lambda group: [tr.def_order for tr in group],
+        )
 
         # step 4: convert transactions to methods
-        joined_transactions = set[TBody]().union(*final_simultaneous)
+        joined_transactions = sorted(set[TBody]().union(*final_simultaneous), key=lambda tr: tr.def_order)
 
         self.transactions = list(filter(lambda tr: tr._body not in all_simultaneous, self.transactions))
 
