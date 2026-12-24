@@ -14,7 +14,7 @@ from transactron.lib.fifo import BasicFifo
 from transactron.utils import MethodLayout, from_method_layout
 from transactron.utils.amaranth_ext.data import transpose, transpose_layout
 from transactron.utils.assign import AssignArg, AssignType, assign
-from transactron.utils.transactron_helpers import get_src_loc
+from transactron.utils.transactron_helpers import SourceLocation
 
 __all__ = ["PipelineBuilder", "PipelineNodeParams"]
 
@@ -179,7 +179,7 @@ class PipelineBuilder(Elaboratable):
     @dataclass
     class _NodeInfo:
         node: _PipelineNodeProtocol
-        src_loc: SrcLoc
+        src_loc: SourceLocation
         ready: ValueLike
         no_dependency: bool
         connector: Callable[[MethodLayout], _ConnectorModule]
@@ -253,7 +253,9 @@ class PipelineBuilder(Elaboratable):
         None
         """
         node = _ProvidedMethodNode(method)
-        self._add_node(node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=get_src_loc(src_loc))
+        self._add_node(
+            node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=SourceLocation.get(src_loc)
+        )
 
     def create_external(
         self,
@@ -286,7 +288,7 @@ class PipelineBuilder(Elaboratable):
         Method
             The created Method.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         method = Method(name=name, i=i, o=o, src_loc=src_loc)
         self.add_external(method, src_loc=src_loc, **kwargs)
         return method
@@ -332,7 +334,9 @@ class PipelineBuilder(Elaboratable):
         None
         """
         node = _CalledMethodNode(method)
-        self._add_node(node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=get_src_loc(src_loc))
+        self._add_node(
+            node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=SourceLocation.get(src_loc)
+        )
 
     def stage(
         self,
@@ -376,7 +380,7 @@ class PipelineBuilder(Elaboratable):
             A decorator that wraps the stage function and registers it with the pipeline.
             The decorator can be further modified by :meth:`fifo` before registration.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
 
         def decorator(func: Callable[..., AssignArg | None]) -> None:
             params = signature(func).parameters
@@ -488,7 +492,7 @@ class PipelineBuilder(Elaboratable):
         RuntimeError
             If a custom connector is added twice for the same stage.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.connector(lambda layout: BasicFifo(layout, depth, src_loc=src_loc))
 
     def add_external_clear(self, method: Method) -> None:
@@ -647,7 +651,7 @@ class PipelineBuilder(Elaboratable):
         ready: ValueLike,
         no_dependency: bool,
         transpose: Sequence[str],
-        src_loc: SrcLoc,
+        src_loc: SourceLocation,
     ) -> None:
         if transpose:
             node = _TransposedNode(node, transpose)

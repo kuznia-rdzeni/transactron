@@ -4,7 +4,7 @@ from typing import Any
 
 from dataclasses_json import dataclass_json
 
-from transactron.utils.transactron_helpers import SrcLoc
+from transactron.utils.transactron_helpers import SourceLocation
 
 from .emit import EmittedEvent
 
@@ -56,7 +56,7 @@ class EventSiteSchema:
         Name of the `EventSource` which registered this site.
     event_name: str
         Registered name of the emitted event type.
-    location: SrcLoc
+    location: SourceLocation
         Source location of the emission site.
     fields: list[EventFieldSchema]
         Dynamic fields, in declaration order. Raw event records store field
@@ -67,7 +67,7 @@ class EventSiteSchema:
 
     source_name: str
     event_name: str
-    location: SrcLoc
+    location: SourceLocation
     fields: list[EventFieldSchema]
     statics: dict[str, Any]
 

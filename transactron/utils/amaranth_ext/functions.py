@@ -9,7 +9,7 @@ import operator
 
 from amaranth_types import FlatValueLike, ModuleLike, SrcLoc, SwitchKey
 from amaranth_types.types import ValueLike, ShapeLike
-from transactron.utils.transactron_helpers import get_src_loc
+from transactron.utils.transactron_helpers import SourceLocation
 from transactron.utils.logging import top_assertion
 
 __all__ = [
@@ -471,7 +471,7 @@ def switch_value(
         How many stack frames deep the source location is taken from.
         Alternatively, the source location to use instead of the default.
     """
-    src_loc = get_src_loc(src_loc)
+    src_loc = SourceLocation.get(src_loc)
     cases = list(cases)
     shape_cast, values = _uniformize_values(val for _, val in cases)
     ret_val = SwitchValue(test, [(key, val) for (key, _), val in zip(cases, values)], src_loc=src_loc)

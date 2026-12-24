@@ -4,7 +4,7 @@ from amaranth import *
 
 from transactron.utils.transactron_helpers import from_method_layout
 from ..core import *
-from ..utils import SrcLoc, get_src_loc, MethodLayout
+from ..utils import SrcLoc, SourceLocation, MethodLayout
 from .connectors import Forwarder
 from transactron.lib import BasicFifo
 from amaranth.utils import *
@@ -68,7 +68,7 @@ class ArgumentsToResultsZipper(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.results_layout = from_method_layout(results_layout)
         self.args_layout = from_method_layout(args_layout)
         self.output_layout = [("args", self.args_layout), ("results", results_layout)]
@@ -131,7 +131,7 @@ class PureRequestResponseInterface(RequestResponseInterface):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.request = Method(i=req_layout, src_loc=src_loc)
         self.response = Method(o=resp_layout, src_loc=src_loc)
 
@@ -154,7 +154,9 @@ class PureRequestResponseInterface(RequestResponseInterface):
         if response.layout_in.size != 0:
             raise ValueError("response must not accept arguments")
 
-        iface = PureRequestResponseInterface(request.layout_in, response.layout_out, src_loc=get_src_loc(src_loc))
+        iface = PureRequestResponseInterface(
+            request.layout_in, response.layout_out, src_loc=SourceLocation.get(src_loc)
+        )
         iface.request.provide(request)
         iface.response.provide(response)
         return iface
@@ -202,7 +204,7 @@ class Serializer(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         self.port_count = port_count
         self.server = PureRequestResponseInterface(req_layout, resp_layout, src_loc=self.src_loc)
 
@@ -243,7 +245,7 @@ class Serializer(Elaboratable):
             req_layout=server.request.layout_in,
             resp_layout=server.response.layout_out,
             depth=depth,
-            src_loc=get_src_loc(src_loc),
+            src_loc=SourceLocation.get(src_loc),
         )
         provide[RequestResponseInterface](serializer.server, server)
         return serializer

@@ -8,12 +8,12 @@ from transactron.core.tmodule import CtrlPath, TModule
 from transactron.core.transaction_base import TransactionBase
 
 from amaranth import *
-from amaranth_types import ShapeLike, ValueLike, SrcLoc
+from amaranth_types import ShapeLike, ValueLike
 from typing import TYPE_CHECKING, ClassVar, NewType, NotRequired, Optional, TypedDict, Unpack, final
 from collections.abc import Callable
 from transactron.utils.amaranth_ext.elaboratables import OneHotMux
 from transactron.utils.assign import AssignArg
-from transactron.utils.transactron_helpers import from_method_layout, method_def_helper
+from transactron.utils.transactron_helpers import SourceLocation, from_method_layout, method_def_helper
 from transactron.utils.typing import MethodStruct
 
 if TYPE_CHECKING:
@@ -48,7 +48,7 @@ class Body(TransactionBase["Body"]):
         owner: Elaboratable | None,
         i: StructLayout,
         o: StructLayout,
-        src_loc: SrcLoc,
+        src_loc: SourceLocation,
         **kwargs: Unpack[BodyParams],
     ):
         super().__init__(src_loc=src_loc)
