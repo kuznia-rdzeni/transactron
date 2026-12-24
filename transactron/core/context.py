@@ -1,3 +1,7 @@
+from collections.abc import Callable
+from typing import cast, overload
+from warnings import deprecated
+
 from amaranth import *
 from amaranth.lib.wiring import Component, connect, flipped
 
@@ -12,7 +16,7 @@ from transactron.utils import DependencyContext, DependencyManager, silence_must
 __all__ = ["TransactronContextComponent", "TransactronContextElaboratable"]
 
 
-class TransactronContextElaboratable(Elaboratable):
+class TransactronContextElaboratable[T: HasElaborate](Elaboratable):
     r"""Top-level Elaboratable for Transactron projects.
 
     `TransactronContextElaboratable` is used as wrapper on `Elaboratable`
@@ -20,23 +24,60 @@ class TransactronContextElaboratable(Elaboratable):
     `TransactionManager` which will handle transaction scheduling
     and can be used in definition of `Method`\s and `Transaction`\s.
     The `TransactionManager` is stored in a `DependencyManager`.
+
+    The wrapped `Elaboratable` should be passed as a function which constructs
+    it. This way, the `DependencyContext` is active both in its constructor
+    and during elaboration.
+
+    Examples
+    --------
+    .. highlight:: python
+    .. code-block:: python
+
+        top = TransactronContextElaboratable(lambda: MyCircuit(width=8))
     """
+
+    @overload
+    def __init__(
+        self,
+        elaboratable: Callable[[], T],
+        dependency_manager: DependencyManager | None = None,
+        transaction_manager: TransactionManager | None = None,
+    ): ...
+
+    @overload
+    def __init__(
+        self,
+        elaboratable: T,
+        dependency_manager: DependencyManager,
+        transaction_manager: TransactionManager | None = None,
+    ): ...
+
+    @overload
+    @deprecated("Pass a function or a dependency manager")
+    def __init__(
+        self,
+        elaboratable: T,
+        dependency_manager: None = None,
+        transaction_manager: TransactionManager | None = None,
+    ): ...
 
     def __init__(
         self,
-        elaboratable: HasElaborate,
+        elaboratable: T | Callable[[], T],
         dependency_manager: DependencyManager | None = None,
         transaction_manager: TransactionManager | None = None,
     ):
         """
         Parameters
         ----------
-        elaboratable: HasElaborate
+        elaboratable: HasElaborate | Callable[[], HasElaborate]
             The `Elaboratable` which should be wrapped to add support for
-            transactions and methods.
+            transactions and methods, or a function which constructs it.
         dependency_manager: DependencyManager, optional
             The `DependencyManager` to use inside the transaction module.
-            If omitted, a new one is created.
+            If omitted, a new one is created. Omitting it when passing an
+            already constructed object is deprecated.
         transaction_manager: TransactionManager, optional
             The `TransactionManager` to use inside the transaction module.
             If omitted, a new one is created.
@@ -47,7 +88,12 @@ class TransactronContextElaboratable(Elaboratable):
             dependency_manager = DependencyManager()
         self.manager = dependency_manager
         self.manager.add_dependency(TransactionManagerKey(), transaction_manager)
-        self.elaboratable = elaboratable
+        # Classes have an `elaborate` attribute too, but they need to be called.
+        if hasattr(elaboratable, "elaborate") and not isinstance(elaboratable, type):
+            self.elaboratable = cast(T, elaboratable)
+        else:
+            with silence_mustuse(transaction_manager), self.context():
+                self.elaboratable = cast(Callable[[], T], elaboratable)()
 
     def context(self) -> DependencyContext:
         return DependencyContext(self.manager)
@@ -67,7 +113,7 @@ class TransactronContextElaboratable(Elaboratable):
         return m
 
 
-class TransactronContextComponent(TransactronContextElaboratable, Component):
+class TransactronContextComponent[T: AbstractComponent](TransactronContextElaboratable[T], Component):
     """Top-level component for Transactron projects.
 
     The `TransactronContextComponent` is a wrapper on `Component` classes,
@@ -79,27 +125,53 @@ class TransactronContextComponent(TransactronContextElaboratable, Component):
     It extends the functionality of `TransactronContextComponent`.
     """
 
+    @overload
     def __init__(
         self,
-        component: AbstractComponent,
+        component: Callable[[], T],
+        dependency_manager: DependencyManager | None = None,
+        transaction_manager: TransactionManager | None = None,
+    ): ...
+
+    @overload
+    def __init__(
+        self,
+        component: T,
+        dependency_manager: DependencyManager,
+        transaction_manager: TransactionManager | None = None,
+    ): ...
+
+    @overload
+    @deprecated("Pass a function or a dependency manager")
+    def __init__(
+        self,
+        component: T,
+        dependency_manager: None = None,
+        transaction_manager: TransactionManager | None = None,
+    ): ...
+
+    def __init__(
+        self,
+        component: T | Callable[[], T],
         dependency_manager: DependencyManager | None = None,
         transaction_manager: TransactionManager | None = None,
     ):
         """
         Parameters
         ----------
-        component: Component
+        component: Component | Callable[[], Component]
             The `Component` which should be wrapped to add support for
-            transactions and methods.
+            transactions and methods, or a function which constructs it.
         dependency_manager: DependencyManager, optional
             The `DependencyManager` to use inside the transaction component.
-            If omitted, a new one is created.
+            If omitted, a new one is created. Omitting it when passing an
+            already constructed object is deprecated.
         transaction_manager: TransactionManager, optional
             The `TransactionManager` to use inside the transaction component.
             If omitted, a new one is created.
         """
         TransactronContextElaboratable.__init__(self, component, dependency_manager, transaction_manager)
-        Component.__init__(self, component.signature)
+        Component.__init__(self, self.elaboratable.signature)
 
     def elaborate(self, platform):
         m = super().elaborate(platform)
