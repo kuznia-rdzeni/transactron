@@ -164,10 +164,10 @@ To use it with a different dev board, an appropriate platform needs to be import
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">transactron</span><span class="w"> </span><span class="kn">import</span> <span class="n">TransactronContextElaboratable</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">amaranth_boards.arty_a7</span><span class="w"> </span><span class="kn">import</span> <span class="n">ArtyA7_35Platform</span>
 
-<span class="n">ArtyA7_35Platform</span><span class="p">()</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">TransactronContextElaboratable</span><span class="p">(</span><span class="n">LedControl</span><span class="p">()),</span> <span class="n">do_program</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">ArtyA7_35Platform</span><span class="p">()</span><span class="o">.</span><span class="n">build</span><span class="p">(</span><span class="n">TransactronContextElaboratable</span><span class="p">(</span><span class="k">lambda</span><span class="p">:</span> <span class="n">LedControl</span><span class="p">()),</span> <span class="n">do_program</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>Please notice <a class="reference internal" href="transactron.core.html#transactron.core.context.TransactronContextElaboratable" title="transactron.core.context.TransactronContextElaboratable"><code class="xref py py-class docutils literal notranslate"><span class="pre">TransactronContextElaboratable</span></code></a>, which is used to wrap the <code class="docutils literal notranslate"><span class="pre">LedControl</span></code> elaboratable.
+<p>Please notice <a class="reference internal" href="transactron.core.html#transactron.core.context.TransactronContextElaboratable" title="transactron.core.context.TransactronContextElaboratable"><code class="xref py py-class docutils literal notranslate"><span class="pre">TransactronContextElaboratable</span></code></a>, which is used to wrap the <code class="docutils literal notranslate"><span class="pre">LedControl</span></code> elaboratable. It is given a function which constructs the elaboratable.
 It provides the context required by Transactron code, including the transaction manager.
 Without the wrapper, synthesis will fail.
 Typically, there should be only one <a class="reference internal" href="transactron.core.html#transactron.core.context.TransactronContextElaboratable" title="transactron.core.context.TransactronContextElaboratable"><code class="xref py py-class docutils literal notranslate"><span class="pre">TransactronContextElaboratable</span></code></a> for the entire project.</p>
@@ -543,7 +543,7 @@ This has the combined effect of removing the two operands from the stack and pus
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 11:35 2026-12-24.
+      <span class="lastupdated">Last updated on 15:40 2026-12-24.
       </span></p>
   </div>
 

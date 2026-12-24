@@ -789,16 +789,31 @@ be created for each set of the arguments.</p>
 <span id="transactron-utils-dependencies-module"></span><h2>transactron.utils.dependencies module<a class="headerlink" href="#module-transactron.utils.dependencies" title="Link to this heading"></a></h2>
 <dl class="py class">
 <dt class="sig sig-object py" id="transactron.utils.dependencies.DependencyContext">
-<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.dependencies.</span></span><span class="sig-name descname"><span class="pre">DependencyContext</span></span><a class="headerlink" href="#transactron.utils.dependencies.DependencyContext" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">final</span></span><span class="w"> </span><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.dependencies.</span></span><span class="sig-name descname"><span class="pre">DependencyContext</span></span><a class="headerlink" href="#transactron.utils.dependencies.DependencyContext" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
+<p>Context for dependency keys.</p>
+<p>Holds <cite>DependencyManager</cite> instances. Use the <cite>get</cite> static method to
+access the manager while inside the context.</p>
+<p>The <cite>DependencyContext</cite> is automatically entered in
+<cite>TransactronContextElaboratable</cite> and <cite>TransactronContextComponent</cite>
+on elaboration, so it usually does not need to be entered
+explicitly.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.utils.dependencies.DependencyContext.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">manager</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><a class="reference internal" href="#transactron.utils.dependencies.DependencyManager" title="transactron.utils.dependencies.DependencyManager"><span class="pre">DependencyManager</span></a></span></em><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.dependencies.DependencyContext.__init__" title="Link to this definition"></a></dt>
-<dd></dd></dl>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><dl class="simple">
+<dt><strong>manager: DependencyManager</strong></dt><dd><p>The dependency manager instance to use in the context.</p>
+</dd>
+</dl>
+</dd>
+</dl>
+</dd></dl>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.utils.dependencies.DependencyContext.get">
-<span class="property"><span class="k"><span class="pre">classmethod</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.dependencies.DependencyManager" title="transactron.utils.dependencies.DependencyManager"><span class="pre">DependencyManager</span></a></span></span><a class="headerlink" href="#transactron.utils.dependencies.DependencyContext.get" title="Link to this definition"></a></dt>
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">get</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span> <span class="sig-return"><span class="sig-return-icon">&#x2192;</span> <span class="sig-return-typehint"><a class="reference internal" href="#transactron.utils.dependencies.DependencyManager" title="transactron.utils.dependencies.DependencyManager"><span class="pre">DependencyManager</span></a></span></span><a class="headerlink" href="#transactron.utils.dependencies.DependencyContext.get" title="Link to this definition"></a></dt>
 <dd></dd></dl>
 
 <dl class="py attribute">
@@ -862,7 +877,7 @@ for different kinds of keys.</p>
 <span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">transactron.utils.dependencies.</span></span><span class="sig-name descname"><span class="pre">DependencyManager</span></span><a class="headerlink" href="#transactron.utils.dependencies.DependencyManager" title="Link to this definition"></a></dt>
 <dd><p>Bases: <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#object" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">object</span></code></a></p>
 <p>Dependency manager.</p>
-<p>Tracks dependencies across the core.</p>
+<p>Tracks dependencies across the design.</p>
 <dl class="py method">
 <dt class="sig sig-object py" id="transactron.utils.dependencies.DependencyManager.__init__">
 <span class="sig-name descname"><span class="pre">__init__</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="headerlink" href="#transactron.utils.dependencies.DependencyManager.__init__" title="Link to this definition"></a></dt>
@@ -1776,7 +1791,7 @@ see <cite>HardwareLogger.top_assertion</cite>.</p>
 
   <div role="contentinfo">
     <p>&#169; Copyright Kuźnia Rdzeni, 2026.
-      <span class="lastupdated">Last updated on 11:35 2026-12-24.
+      <span class="lastupdated">Last updated on 15:40 2026-12-24.
       </span></p>
   </div>
 
