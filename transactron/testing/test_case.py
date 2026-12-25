@@ -23,6 +23,13 @@ __all__ = ["TestCaseWithSimulatorBase"]
 
 
 class TestCaseWithSimulatorBase:
+    """Test framework independent base for `TestCaseWithSimulator`.
+
+    Tests using pytest should use `TestCaseWithSimulator` instead, which sets
+    up the testing environment automatically. Otherwise, the environment needs
+    to be set up using `ctx_testing_env` or `wrap_testing_env`.
+    """
+
     dependency_manager: DependencyManager
 
     @contextmanager
@@ -179,6 +186,29 @@ class TestCaseWithSimulatorBase:
 
     @contextmanager
     def run_simulation(self, module: HasElaborate, max_cycles: float = 10e4, add_transaction_module=True):
+        """Context manager which runs a simulation of a module.
+
+        Provides a simulator, which should be used in the `with` block to add
+        testbenches and processes. The simulation is run on exit from
+        the block.
+
+        Parameters
+        ----------
+        module: HasElaborate
+            The module to simulate.
+        max_cycles: float, optional
+            Number of clock cycles after which the simulation fails with
+            a timeout.
+        add_transaction_module: bool, optional
+            If true, `module` is wrapped in `TransactronContextElaboratable`,
+            which is required for simulating modules using transactions
+            and methods.
+
+        Yields
+        ------
+        PysimSimulator
+            The simulator.
+        """
         clk_period = 1e-6
         sim = PysimSimulator(
             module,
