@@ -238,6 +238,37 @@ class TestNestedObjectMethodMocks(TestCaseWithSimulator):
             sim.add_testbench(process)
 
 
-def test_effect_outside_mock():
-    with pytest.raises(RuntimeError, match="outside of a method mock"):
-        MethodMock.effect(lambda: None)
+class TestMethodMockEffect(TestCaseWithSimulator):
+    async def process(self, sim: TestbenchContext):
+        for _ in range(20):
+            val = random.randrange(2**self.width)
+            self.called.append(val)
+            await self.dut.wrapper.call(sim, input=val)
+
+    @def_method_mock(lambda self: self.dut.method, enable=lambda _: random.randint(0, 1))
+    def method_mock(self, input):
+        @MethodMock.effect
+        def _():
+            self.effects.append(("first", input))
+
+        @MethodMock.effect
+        def _():
+            self.effects.append(("second", input))
+
+        return {"output": input}
+
+    def test_effect(self):
+        random.seed(42)
+        self.width = 4
+        self.called = []
+        self.effects = []
+        self.dut = SimpleTestCircuit(SimpleMethodMockTestCircuit(self.width))
+
+        with self.run_simulation(self.dut) as sim:
+            sim.add_testbench(self.process)
+
+        assert self.effects == [(name, val) for val in self.called for name in ["first", "second"]]
+
+    def test_effect_outside_mock(self):
+        with pytest.raises(RuntimeError, match="outside of a method mock"):
+            MethodMock.effect(lambda: None)
