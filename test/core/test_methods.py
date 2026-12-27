@@ -404,6 +404,14 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
         self.assert_re("not defined", SimpleTestCircuit(Undefined()))
 
+    def test_call_invalid_argument(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meth = Method(i=[("foo", 3)])
+        with pytest.raises(KeyError, match="call of method 'meth'"):
+            with Transaction().body(m):
+                meth(m, bar=Signal(3))
+
 
 WIDTH = 8
 
