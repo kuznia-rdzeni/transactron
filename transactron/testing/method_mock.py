@@ -24,19 +24,22 @@ class MethodMock:
         self,
         adapter: AdapterBase,
         function: Callable[..., Optional[NameIntDict]],
-        **kwargs: Unpack[MethodMockParams],
+        *,
+        validate_arguments: Optional[Callable[..., bool]] = None,
+        enable: Callable[[], bool] = lambda: True,
+        delay: float = 0,
+        **kwargs: Unpack[AdapterBodyParams],
     ):
-        abp = AdapterBodyParams(**{k: kwargs[k] for k in AdapterBodyParams.__annotations__ if k in kwargs})
         if isinstance(adapter, Adapter):
-            adapter.set(with_validate_arguments="validate_arguments" in kwargs).update_args(**abp)
+            adapter.set(with_validate_arguments=validate_arguments is not None).update_args(**kwargs)
         else:
-            assert "validate_arguments" not in kwargs
-            assert abp == {}
+            assert validate_arguments is None
+            assert kwargs == {}
         self.adapter = adapter
         self.function = function
-        self.validate_arguments = kwargs["validate_arguments"] if "validate_arguments" in kwargs else None
-        self.enable = kwargs["enable"] if "enable" in kwargs else lambda: True
-        self.delay = kwargs["delay"] if "delay" in kwargs else 0
+        self.validate_arguments = validate_arguments
+        self.enable = enable
+        self.delay = delay
         self._effects: list[Callable[[], None]] = []
         self._freeze = False
 
