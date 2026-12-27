@@ -176,9 +176,12 @@ class AdapterCircuit(Elaboratable):
 
 
 class TestInvalidMethods(TestCaseWithSimulator):
-    def assert_re(self, msg, m):
-        with pytest.raises(RuntimeError, match=msg):
+    def assert_raises(self, exc: type[Exception], msg, m):
+        with pytest.raises(exc, match=msg):
             Fragment.get(TransactronContextElaboratable(m, DependencyContext.get()), platform=None)
+
+    def assert_re(self, msg, m):
+        self.assert_raises(RuntimeError, msg, m)
 
     def test_twice(self):
         class Twice(Elaboratable):
@@ -411,6 +414,33 @@ class TestInvalidMethods(TestCaseWithSimulator):
         with pytest.raises(KeyError, match="call of method 'meth'"):
             with Transaction().body(m):
                 meth(m, bar=Signal(3))
+
+    def test_return_invalid_value(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meth = Method(o=[("foo", 3)])
+        with pytest.raises(KeyError, match="return value of method 'meth'"):
+
+            @def_method(m, meth)
+            def _():
+                return {"bar": Signal(3)}
+
+    def test_combiner_invalid_value(self):
+        class InvalidCombiner(Elaboratable):
+            def elaborate(self, platform):
+                m = TModule()
+                meth = Method(i=[("foo", 3)])
+
+                @def_method(m, meth, nonexclusive=True, combiner=lambda m, args, runs: {"bar": 0})
+                def _(foo):
+                    pass
+
+                with Transaction().body(m):
+                    meth(m, foo=1)
+
+                return m
+
+        self.assert_raises(KeyError, "combiner of method 'meth'", InvalidCombiner())
 
     def test_nonexclusive_without_combiner(self):
         m = TModule()
