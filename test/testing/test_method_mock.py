@@ -236,3 +236,8 @@ class TestNestedObjectMethodMocks(TestCaseWithSimulator):
 
         with self.run_simulation(self.dut) as sim:
             sim.add_testbench(process)
+
+
+def test_effect_outside_mock():
+    with pytest.raises(RuntimeError, match="outside of a method mock"):
+        MethodMock.effect(lambda: None)

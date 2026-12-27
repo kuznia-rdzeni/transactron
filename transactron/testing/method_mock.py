@@ -82,7 +82,8 @@ class MethodMock:
                     queue.append(value)
                 return {"ret": value + 42}
         """
-        assert MethodMock._current_mock is not None
+        if MethodMock._current_mock is None:
+            raise RuntimeError("MethodMock.effect called outside of a method mock")
         MethodMock._current_mock._effects.append(effect)
 
     @contextmanager

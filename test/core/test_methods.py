@@ -412,6 +412,14 @@ class TestInvalidMethods(TestCaseWithSimulator):
             with Transaction().body(m):
                 meth(m, bar=Signal(3))
 
+    def test_nonexclusive_without_combiner(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meth = Method(i=[("foo", 3)])
+        with pytest.raises(ValueError, match=r"'meth'.*requires a combiner"):
+            with meth.body(m, nonexclusive=True):
+                pass
+
 
 WIDTH = 8
 
