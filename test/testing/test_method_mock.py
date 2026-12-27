@@ -272,3 +272,27 @@ class TestMethodMockEffect(TestCaseWithSimulator):
     def test_effect_outside_mock(self):
         with pytest.raises(RuntimeError, match="outside of a method mock"):
             MethodMock.effect(lambda: None)
+
+
+class TestMethodMockErrors(TestCaseWithSimulator):
+    def run_circuit(self, ret, call):
+        self.dut = SimpleTestCircuit(SimpleMethodMockTestCircuit(4))
+
+        @def_method_mock(lambda: self.dut.method)
+        def mock(input):
+            return ret
+
+        async def process(sim: TestbenchContext):
+            await self.dut.wrapper.call(sim, call)
+
+        with self.run_simulation(self.dut) as sim:
+            sim.add_mock(mock())
+            sim.add_testbench(process)
+
+    def test_invalid_return(self):
+        with pytest.raises(ValueError, match=r"return value of mock of method 'method' .*test_method_mock\.py:\d+"):
+            self.run_circuit({"bar": 1}, {"input": 1})
+
+    def test_invalid_call(self):
+        with pytest.raises(ValueError, match=r"call of method 'wrapper' .*test_method_mock\.py:\d+"):
+            self.run_circuit({"output": 1}, {"bar": 1})
