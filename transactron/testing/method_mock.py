@@ -16,7 +16,7 @@ __all__ = ["MethodMock", "def_method_mock", "def_method_mocks"]
 
 class MethodMockParams(AdapterBodyParams):
     validate_arguments: NotRequired[Callable[..., bool]]
-    enable: NotRequired[Callable[[], bool]]
+    enable: NotRequired[Callable[..., bool]]
     delay: NotRequired[float]
 
 
@@ -246,7 +246,7 @@ def def_method_mocks(
     tb_getter: TestbenchIO
     | Callable[[], NestedCollection[TestbenchIO]]
     | Callable[[Any], NestedCollection[TestbenchIO]],
-    **kwargs,
+    **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], list[MethodMock]]]:
     """Define multiple, similar method mocks.
 

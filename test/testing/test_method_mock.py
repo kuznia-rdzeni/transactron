@@ -52,7 +52,7 @@ class TestMethodMock(TestCaseWithSimulator):
             ret = await self.dut.wrapper.call(sim, input=val)
             assert ret.output == (val + 2) % 2**self.width
 
-    @def_method_mock(lambda self: self.dut.method, enable=lambda _: random.randint(0, 1))
+    @def_method_mock(lambda self: self.dut.method, enable=lambda _: bool(random.randint(0, 1)))
     def method_mock(self, input):
         return {"output": input + 1}
 
@@ -92,7 +92,7 @@ class TestReverseMethodMock(TestCaseWithSimulator):
         for _ in range(10):
             await sim.tick()
 
-    @def_method_mock(lambda self: self.m.method, enable=lambda _: random.randint(0, 1))
+    @def_method_mock(lambda self: self.m.method, enable=lambda _: bool(random.randint(0, 1)))
     def method_mock(self, output: int):
         input = random.randrange(0, 2**self.width)
 
@@ -139,7 +139,7 @@ class TestMethodMocks(TestCaseWithSimulator):
 
         return process
 
-    @def_method_mocks(lambda self: self.dut.method, enable=lambda self, k: random.randint(0, 1))
+    @def_method_mocks(lambda self: self.dut.method, enable=lambda self, k: bool(random.randint(0, 1)))
     def method_mock(self, k, input):
         return {"output": input + k}
 
