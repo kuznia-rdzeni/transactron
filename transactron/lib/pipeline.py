@@ -1,25 +1,36 @@
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from inspect import Parameter, signature
-from typing import Optional, Protocol, final
+from typing import NotRequired, Protocol, TypedDict, Unpack, final
 
 from amaranth import *
+from amaranth.lib import data
 from amaranth.lib.data import StructLayout
-from amaranth_types import ShapeLike, SrcLoc, ValueLike
+from amaranth_types import HasElaborate, ShapeLike, SrcLoc, ValueLike
 
 from transactron.core import Method, TModule, def_method, Provided
 from transactron.lib.connectors import ConnectTrans, Pipe, ClearableConnector
 from transactron.lib.fifo import BasicFifo
 from transactron.utils import MethodLayout, from_method_layout
+from transactron.utils.amaranth_ext.data import transpose, transpose_layout
 from transactron.utils.assign import AssignArg, AssignType, assign
-from transactron.utils.transactron_helpers import get_src_loc
+from transactron.utils.transactron_helpers import SourceLocation
 
-__all__ = ["PipelineBuilder"]
+__all__ = ["PipelineBuilder", "PipelineNodeParams"]
+
+
+class PipelineNodeParams(TypedDict):
+    ready: NotRequired[ValueLike]
+    no_dependency: NotRequired[bool]
+    transpose: NotRequired[Sequence[str]]
 
 
 # ---------------------------------------------------------------------------
 # Node descriptor types
 # ---------------------------------------------------------------------------
+
+
+class _ConnectorModule(ClearableConnector, HasElaborate, Protocol): ...
 
 
 class _PipelineNodeProtocol(Protocol):
@@ -64,6 +75,69 @@ class _CalledMethodNode(_PipelineNodeProtocol):
         m.submodules += ConnectTrans.create(self.method, method)
 
 
+def _columns_layout(layout: StructLayout, fields: Sequence[str]) -> StructLayout:
+    """Replaces each of `fields` (arrays of structures) by its columns."""
+    members: list[tuple[str, ShapeLike]] = []
+    for name, shape in layout.members.items():
+        if name not in fields:
+            members.append((name, shape))
+            continue
+        columns = transpose_layout(shape) if isinstance(shape, data.Layout) else None
+        if not isinstance(columns, data.StructLayout):
+            raise ValueError(f"Field {name} is not an ArrayLayout of StructLayouts")
+        members += columns.members.items()
+    if len({name for name, _ in members}) < len(members):
+        raise ValueError("Transposing produces duplicate field names")
+    return StructLayout(dict(members))
+
+
+@final
+class _TransposedNode(_PipelineNodeProtocol):
+    """Wraps a node, presenting the given array of structures fields as columns to the pipeline."""
+
+    def __init__(self, node: _PipelineNodeProtocol, fields: Sequence[str]):
+        if isinstance(fields, str):
+            raise TypeError("Transposed fields must be a sequence of field names, not a string")
+        self.node = node
+        self.fields = fields
+        present = node.get_generated_fields().members.keys() | node.get_required_fields().members.keys()
+        if missing := set(fields) - present:
+            raise ValueError(f"Fields {missing} to transpose are not in the method layout")
+
+    def get_required_fields(self):
+        return _columns_layout(self.node.get_required_fields(), self.fields)
+
+    def get_generated_fields(self):
+        return _columns_layout(self.node.get_generated_fields(), self.fields)
+
+    def finalize(self, m: TModule, method: Method) -> None:
+        in_layout = self.node.get_generated_fields()
+        out_layout = self.node.get_required_fields()
+        adapted = Method(i=in_layout, o=out_layout)
+
+        @def_method(m, adapted)
+        def _(arg):
+            columns = {}
+            for name in in_layout.members:
+                if name in self.fields:
+                    transposed = transpose(arg[name])
+                    columns.update((column, transposed[column]) for column in transposed.shape().members)
+                else:
+                    columns[name] = arg[name]
+
+            res = method(m, columns)
+
+            out = Signal(out_layout)
+            for name in out_layout.members:
+                if name in self.fields:
+                    m.d.av_comb += assign(transpose(out[name]), res, fields=AssignType.LHS)
+                else:
+                    m.d.av_comb += out[name].eq(res[name])
+            return out
+
+        self.node.finalize(m, adapted)
+
+
 # ---------------------------------------------------------------------------
 # PipelineBuilder
 # ---------------------------------------------------------------------------
@@ -105,12 +179,17 @@ class PipelineBuilder(Elaboratable):
     @dataclass
     class _NodeInfo:
         node: _PipelineNodeProtocol
-        src_loc: SrcLoc
+        src_loc: SourceLocation
         ready: ValueLike
         no_dependency: bool
-        forwarder: Callable[[MethodLayout], ClearableConnector]
+        connector: Callable[[MethodLayout], _ConnectorModule]
 
-    def __init__(self, allow_unused: bool = False, allow_empty: bool = False):
+    def __init__(
+        self,
+        allow_unused: bool = False,
+        allow_empty: bool = False,
+        default_connector: Callable[[MethodLayout], _ConnectorModule] = Pipe,
+    ):
         """Initialize a new pipeline builder.
 
         Parameters
@@ -123,14 +202,17 @@ class PipelineBuilder(Elaboratable):
             (all previous outputs have been consumed). Useful when there are stages
             that fully consume the state and handle it externally and later restore
             the state back into the pipeline. Default: ``False``.
+        default_connector : Callable[[MethodLayout], _ConnectorModule], optional
+            If provided, this factory is used to create connectors between stages if
+            the :meth:`connector` method was not called. Default: ``Pipe``.
         """
         self._nodes: list[PipelineBuilder._NodeInfo] = []
         self.allow_unused: bool = allow_unused
         self.allow_empty: bool = allow_empty
         self._live_signal_shapes: dict[str, ShapeLike] = {}
-        self._next_forwarder = None
+        self._next_connector = None
         self._clear_methods = []
-
+        self._default_connector = default_connector
         self.clear = Method()
 
     def add_external(
@@ -139,9 +221,10 @@ class PipelineBuilder(Elaboratable):
         *,
         ready: ValueLike = C(1),
         no_dependency: bool = False,
+        transpose: Sequence[str] = (),
         src_loc: int | SrcLoc = 0,
     ) -> None:
-        """Add a node where the pipeline provides (defines the body of) a ``Method``.
+        r"""Add a node where the pipeline provides (defines the body of) a ``Method``.
 
         This can be used to define initial source signals, output sink signals,
         or interact with submodules in the middle of the pipeline (e.g. send
@@ -158,6 +241,10 @@ class PipelineBuilder(Elaboratable):
             The node will be decoupled from the pipeline. Such nodes cannot have required input signals.
             For more information, see :class:`~transactron.lib.pipeline.PipelineBuilder`.
             Default: ``False``.
+        transpose : Sequence[str]
+            Fields of the method's layout which are arrays of structures
+            (`ArrayLayout`\s of `StructLayout`\s). The pipeline sees them as
+            columns: one `ArrayLayout` field per structure member. Default: none.
         src_loc : int | SrcLoc
             Source location for debugging. Default: ``0``.
 
@@ -166,16 +253,18 @@ class PipelineBuilder(Elaboratable):
         None
         """
         node = _ProvidedMethodNode(method)
-        self._add_node(node, ready, no_dependency=no_dependency, src_loc=get_src_loc(src_loc))
+        self._add_node(
+            node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=SourceLocation.get(src_loc)
+        )
 
     def create_external(
         self,
         *,
         i: MethodLayout,
         o: MethodLayout,
-        name: Optional[str] = None,
+        name: str | None = None,
         src_loc: int | SrcLoc = 0,
-        **kwargs,
+        **kwargs: Unpack[PipelineNodeParams],
     ) -> Method:
         """Create a new Method and add a node where the pipeline provides (defines the body of) that Method.
 
@@ -199,7 +288,7 @@ class PipelineBuilder(Elaboratable):
         Method
             The created Method.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         method = Method(name=name, i=i, o=o, src_loc=src_loc)
         self.add_external(method, src_loc=src_loc, **kwargs)
         return method
@@ -210,9 +299,10 @@ class PipelineBuilder(Elaboratable):
         *,
         ready: ValueLike = C(1),
         no_dependency: bool = False,
+        transpose: Sequence[str] = (),
         src_loc: int | SrcLoc = 0,
     ) -> None:
-        """Add a node where the pipeline calls an existing ``Method``.
+        r"""Add a node where the pipeline calls an existing ``Method``.
 
         The method's input fields are taken by name from the current pipeline
         layout. The method's output fields are merged into the pipeline layout.
@@ -232,6 +322,10 @@ class PipelineBuilder(Elaboratable):
             The node will be decoupled from the pipeline. Such nodes cannot have required input signals.
             For more information, see :class:`~transactron.lib.pipeline.PipelineBuilder`.
             Default: ``False``.
+        transpose : Sequence[str]
+            Fields of the method's layout which are arrays of structures
+            (`ArrayLayout`\s of `StructLayout`\s). The pipeline sees them as
+            columns: one `ArrayLayout` field per structure member. Default: none.
         src_loc : int | SrcLoc
             Source location for debugging. Default: ``0``.
 
@@ -240,17 +334,19 @@ class PipelineBuilder(Elaboratable):
         None
         """
         node = _CalledMethodNode(method)
-        self._add_node(node, ready, no_dependency=no_dependency, src_loc=get_src_loc(src_loc))
+        self._add_node(
+            node, ready, no_dependency=no_dependency, transpose=transpose, src_loc=SourceLocation.get(src_loc)
+        )
 
     def stage(
         self,
         m: TModule,
         o: MethodLayout = (),
         *,
-        i: Optional[MethodLayout] = None,
-        name: Optional[str] = None,
+        i: MethodLayout | None = None,
+        name: str | None = None,
         src_loc: int | SrcLoc = 0,
-        **kwargs,
+        **kwargs: Unpack[PipelineNodeParams],
     ) -> Callable:
         """Decorator that registers a function-based pipeline stage.
 
@@ -284,10 +380,9 @@ class PipelineBuilder(Elaboratable):
             A decorator that wraps the stage function and registers it with the pipeline.
             The decorator can be further modified by :meth:`fifo` before registration.
         """
+        src_loc = SourceLocation.get(src_loc)
 
-        src_loc = get_src_loc(src_loc)
-
-        def decorator(func: Callable[..., Optional[AssignArg]]) -> None:
+        def decorator(func: Callable[..., AssignArg | None]) -> None:
             params = signature(func).parameters
             i_layout_from_pipeline: dict[str, ShapeLike] = {}
             va_args_type = None
@@ -354,8 +449,32 @@ class PipelineBuilder(Elaboratable):
 
         return decorator
 
+    def connector(self, connector: Callable[[MethodLayout], _ConnectorModule]) -> None:
+        """Insert a custom connector module after the current pipeline stage.
+
+        Parameters
+        ----------
+        connector : Callable[[MethodLayout], _ConnectorModule]
+            The factory function that takes a layout and creates the connector.
+
+        Returns
+        -------
+        None
+
+        Raises
+        ------
+        RuntimeError
+            If a custom connector is added twice for the same stage.
+        """
+        if self._next_connector is not None:
+            raise RuntimeError("Connector was added twice for the same stage")
+
+        self._next_connector = connector
+
     def fifo(self, depth: int, *, src_loc: int | SrcLoc = 0):
         """Insert a FIFO buffer after the current pipeline stage.
+
+        Sugar around :meth:`connector` that adds a FIFO buffer with the given depth.
 
         Parameters
         ----------
@@ -371,16 +490,10 @@ class PipelineBuilder(Elaboratable):
         Raises
         ------
         RuntimeError
-            If fifo is added twice for the same stage.
+            If a custom connector is added twice for the same stage.
         """
-        src_loc = get_src_loc(src_loc)
-        if self._next_forwarder is not None:
-            raise RuntimeError("Fifo was added twice for the same stage")
-
-        def fifo_forwarder(layout: MethodLayout) -> ClearableConnector:
-            return BasicFifo(layout, depth, src_loc=src_loc)
-
-        self._next_forwarder = fifo_forwarder
+        src_loc = SourceLocation.get(src_loc)
+        self.connector(lambda layout: BasicFifo(layout, depth, src_loc=src_loc))
 
     def add_external_clear(self, method: Method) -> None:
         """Add an external clear method that can be called to clear the pipeline state.
@@ -418,7 +531,6 @@ class PipelineBuilder(Elaboratable):
         list[dict[str, ShapeLike]]
             A list of live variable dicts, one per node.  Each dict maps field names to their types.
         """
-
         live: dict[str, ShapeLike] = {}
         live_per_node: list[dict[str, ShapeLike]] = []
 
@@ -467,8 +579,8 @@ class PipelineBuilder(Elaboratable):
 
         live_types = self.get_live_signals()
 
-        read_methods: list[Optional[Method]] = [None] * len(self._nodes)
-        write_methods: list[Optional[Method]] = [None] * len(self._nodes)
+        read_methods: list[Method | None] = [None] * len(self._nodes)
+        write_methods: list[Method | None] = [None] * len(self._nodes)
 
         for i in range(len(self._nodes) - 1):
             read_methods[i + 1] = Method(name=f"{i}_pipeline_read", o=live_types[i].items())
@@ -520,11 +632,11 @@ class PipelineBuilder(Elaboratable):
             assert curr_read is not None
             assert prev_write is not None
 
-            m.submodules[f"{i}_forwarder"] = fwd = node.forwarder(prev_write.layout_in)
-            prev_write.provide(fwd.write)
-            curr_read.provide(fwd.read)
+            m.submodules[f"{i}_connector"] = connector = node.connector(prev_write.layout_in)
+            prev_write.provide(connector.write)
+            curr_read.provide(connector.read)
 
-            clear_methods.append(fwd.clear)
+            clear_methods.append(connector.clear)
 
         @def_method(m, self.clear, nonexclusive=True)
         def _():
@@ -538,8 +650,12 @@ class PipelineBuilder(Elaboratable):
         node: _PipelineNodeProtocol,
         ready: ValueLike,
         no_dependency: bool,
-        src_loc: SrcLoc,
+        transpose: Sequence[str],
+        src_loc: SourceLocation,
     ) -> None:
+        if transpose:
+            node = _TransposedNode(node, transpose)
+
         gen = node.get_generated_fields().members
         req = node.get_required_fields().members
 
@@ -555,11 +671,8 @@ class PipelineBuilder(Elaboratable):
                     f"Signal {k} from {src_loc} has incompatible shape: expected {v}, got {self._live_signal_shapes[k]}"
                 )
 
-        def pipe_forwarder(layout: MethodLayout) -> ClearableConnector:
-            return Pipe(layout, src_loc=src_loc)
-
-        forwarder = self._next_forwarder or pipe_forwarder
-        self._next_forwarder = None
+        connector = self._next_connector or self._default_connector
+        self._next_connector = None
 
         self._nodes.append(
             self._NodeInfo(
@@ -567,7 +680,7 @@ class PipelineBuilder(Elaboratable):
                 src_loc=src_loc,
                 ready=ready,
                 no_dependency=no_dependency,
-                forwarder=forwarder,
+                connector=connector,
             )
         )
 

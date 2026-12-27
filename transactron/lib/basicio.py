@@ -4,7 +4,7 @@ from amaranth.lib.wiring import Component, In, Out
 
 from transactron.utils.transactron_helpers import from_method_layout
 from ..core import *
-from ..utils import SrcLoc, get_src_loc, MethodLayout
+from ..utils import SrcLoc, SourceLocation, MethodLayout
 
 __all__ = ["InputSampler", "OutputBuffer"]
 
@@ -109,7 +109,7 @@ class InputSampler(BasicIOBase):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         super().__init__(from_method_layout(layout), False, edge, polarity, synchronize)
         self.get = Method(o=layout, src_loc=src_loc)
 
@@ -193,7 +193,7 @@ class OutputBuffer(BasicIOBase):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         super().__init__(from_method_layout(layout), False, edge, polarity, synchronize)
         self.put = Method(i=layout, src_loc=src_loc)
 

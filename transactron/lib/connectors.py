@@ -4,20 +4,22 @@ from amaranth import *
 from amaranth.lib.data import View
 import amaranth.lib.fifo
 
+from transactron.utils.amaranth_ext.option import Option
 from transactron.utils.transactron_helpers import from_method_layout
-from amaranth_types.types import HasElaborate
 from ..core import *
-from ..utils import SrcLoc, get_src_loc, MethodLayout
+from ..utils import SrcLoc, SourceLocation, MethodLayout
 
 __all__ = [
     "FIFO",
-    "Forwarder",
+    "ClearableConnector",
+    "ClearablePeekableConnector",
     "Connect",
     "ConnectTrans",
-    "CrossbarConnectTrans",
-    "Pipe",
     "Connector",
-    "ClearableConnector",
+    "CrossbarConnectTrans",
+    "Forwarder",
+    "PeekableConnector",
+    "Pipe",
 ]
 
 
@@ -60,7 +62,7 @@ class FIFO(Elaboratable):
         self.depth = depth
         self.fifoType = fifo_type
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, src_loc=src_loc)
         self.write = Method(i=layout, src_loc=src_loc)
 
@@ -86,13 +88,13 @@ class FIFO(Elaboratable):
 
 
 class Forwarder(Elaboratable):
-    """Forwarding with overflow buffering
+    r"""Forwarding with overflow buffering
 
     Provides a means to connect two transactions with forwarding. Exposes
     two methods: `read`, and `write`. When both of these methods are
     executed simultaneously, data is forwarded between them. If `write`
     is executed, but `read` is not, the value cannot be forwarded,
-    but is stored into an overflow buffer. No further `write`\\s are
+    but is stored into an overflow buffer. No further `write`\s are
     possible until the overflow buffer is cleared by `read`.
 
     The `write` method is scheduled before `read`.
@@ -117,7 +119,7 @@ class Forwarder(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, src_loc=src_loc)
         self.peek = Method(o=layout, src_loc=src_loc)
         self.write = Method(i=layout, src_loc=src_loc)
@@ -126,41 +128,39 @@ class Forwarder(Elaboratable):
     def elaborate(self, platform):
         m = TModule()
 
-        reg = Signal.like(self.read.data_out, reset_less=True)
-        reg_valid = Signal()
+        reg = Option(self.read.data_out.shape()).signal()
         read_value = Signal.like(self.read.data_out)
 
         self.write.schedule_before(self.read)  # to avoid combinational loops
         self.write.schedule_before(self.peek)
 
-        @def_method(m, self.write, ready=~reg_valid)
+        @def_method(m, self.write, ready=~reg.valid)
         def _(arg):
             m.d.av_comb += read_value.eq(arg)  # for forwarding
-            m.d.sync += reg.eq(arg)
-            m.d.sync += reg_valid.eq(1)
+            m.d.sync += reg.data_eq(arg)
 
-        with m.If(reg_valid):
-            m.d.av_comb += read_value.eq(reg)  # write method is not ready
+        with reg.with_data(m) as data:
+            m.d.av_comb += read_value.eq(data)  # write method is not ready
 
-        @def_method(m, self.read, ready=reg_valid | self.write.run)
+        @def_method(m, self.read, ready=reg.valid | self.write.run)
         def _():
-            m.d.sync += reg_valid.eq(0)
+            m.d.sync += reg.data_eq(None)
             return read_value
 
-        @def_method(m, self.peek, ready=reg_valid | self.write.run, nonexclusive=True)
+        @def_method(m, self.peek, ready=reg.valid | self.write.run, nonexclusive=True)
         def _():
             return read_value
 
         @def_method(m, self.clear, nonexclusive=True)
         def _():
-            m.d.sync += reg_valid.eq(0)
+            m.d.sync += reg.data_eq(None)
 
         return m
 
 
 class Pipe(Elaboratable):
     """
-    This module implements a `Pipe`. It is a halfway between
+    Implements a `Pipe`. It is a halfway between
     `Forwarder` and `2-FIFO`. In the `Pipe` data is always
     stored localy, so the critical path of the data is cut, but there is a
     combinational path between the control signals of the `read` and
@@ -191,7 +191,7 @@ class Pipe(Elaboratable):
         layout: record layout
             The format of records forwarded.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, src_loc=src_loc)
         self.peek = Method(o=layout, src_loc=src_loc)
         self.write = Method(i=layout, src_loc=src_loc)
@@ -200,29 +200,27 @@ class Pipe(Elaboratable):
     def elaborate(self, platform):
         m = TModule()
 
-        reg = Signal.like(self.read.data_out, reset_less=True)
-        reg_valid = Signal()
+        reg = Option(self.read.data_out.shape()).signal()
 
         self.read.schedule_before(self.write)  # to avoid combinational loops
         self.peek.schedule_before(self.write)
 
-        @def_method(m, self.read, ready=reg_valid)
+        @def_method(m, self.read, ready=reg.valid)
         def _():
-            m.d.sync += reg_valid.eq(0)
-            return reg
+            m.d.sync += reg.data_eq(None)
+            return reg.data
 
-        @def_method(m, self.peek, ready=reg_valid, nonexclusive=True)
+        @def_method(m, self.peek, ready=reg.valid, nonexclusive=True)
         def _():
-            return reg
+            return reg.data
 
-        @def_method(m, self.write, ready=~reg_valid | self.read.run)
+        @def_method(m, self.write, ready=~reg.valid | self.read.run)
         def _(arg):
-            m.d.sync += reg.eq(arg)
-            m.d.sync += reg_valid.eq(1)
+            m.d.sync += reg.data_eq(arg)
 
         @def_method(m, self.clear, nonexclusive=True)
         def _():
-            m.d.sync += reg_valid.eq(0)
+            m.d.sync += reg.data_eq(None)
 
         return m
 
@@ -244,6 +242,9 @@ class Connect(Elaboratable):
     write: Method
         The write method. Accepts a structure, returns a (possibly empty)
         structure.
+    clear: Method, nonexclusive
+        Does nothing, as `Connect` does not store any data. Provided for
+        compatibility with other clearable connectors.
     """
 
     def __init__(self, layout: MethodLayout = (), rev_layout: MethodLayout = (), *, src_loc: int | SrcLoc = 0):
@@ -258,9 +259,10 @@ class Connect(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=layout, i=rev_layout, src_loc=src_loc)
         self.write = Method(i=layout, o=rev_layout, src_loc=src_loc)
+        self.clear = Method(src_loc=src_loc)
 
     def elaborate(self, platform):
         m = TModule()
@@ -279,6 +281,10 @@ class Connect(Elaboratable):
         def _(arg):
             m.d.av_comb += rev_read_value.eq(arg)
             return read_value
+
+        @def_method(m, self.clear, nonexclusive=True)
+        def _():
+            pass
 
         return m
 
@@ -311,7 +317,7 @@ class ConnectTrans(Elaboratable):
         """
         self.method1 = Method(i=i_layout, o=o_layout)
         self.method2 = Method(i=o_layout, o=i_layout)
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
 
     @staticmethod
     def create(method1: Method, method2: Method, *, src_loc: int | SrcLoc = 0):
@@ -327,7 +333,7 @@ class ConnectTrans(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        ct = ConnectTrans(method1.layout_in, method1.layout_out, src_loc=get_src_loc(src_loc))
+        ct = ConnectTrans(method1.layout_in, method1.layout_out, src_loc=SourceLocation.get(src_loc))
         ct.method1.provide(method1)
         ct.method2.provide(method2)
         return ct
@@ -383,7 +389,7 @@ class CrossbarConnectTrans(Elaboratable):
         """
         self.methods1 = Methods(count1, i=i_layout, o=o_layout)
         self.methods2 = Methods(count2, i=o_layout, o=i_layout)
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
 
     @staticmethod
     def create(
@@ -413,16 +419,14 @@ class CrossbarConnectTrans(Elaboratable):
         methods2 = list(methods2)
 
         cct = CrossbarConnectTrans(
-            src_loc=get_src_loc(src_loc),
+            src_loc=SourceLocation.get(src_loc),
             count1=len(methods1),
             count2=len(methods2),
             i_layout=methods1[0].layout_in,
             o_layout=methods1[0].layout_out,
         )
-        for cct_method1, method1 in zip(cct.methods1, methods1):
-            cct_method1.provide(method1)
-        for cct_method2, method2 in zip(cct.methods2, methods2):
-            cct_method2.provide(method2)
+        provide(cct.methods1, methods1)
+        provide(cct.methods2, methods2)
         return cct
 
     def elaborate(self, platform):
@@ -435,10 +439,10 @@ class CrossbarConnectTrans(Elaboratable):
         return m
 
 
-class Connector(HasElaborate, Protocol):
+class Connector(Protocol):
     """Module implementing fifo-ordered connector."""
 
-    read: Method
+    read: Provided[Method]
     """Reads from the connector.
 
     Parameters
@@ -451,23 +455,7 @@ class Connector(HasElaborate, Protocol):
     MethodStruct
         Data with layout `write.layout_in`
     """
-    peek: Method
-    """Returns the element that would be output from `read`.
-
-    This method must not be in conflict with `read`.
-    This method must be nonexclusive.
-
-    Parameters
-    ----------
-    m: TModule
-        Transactron module.
-
-    Returns
-    -------
-    MethodStruct
-        Data with layout `write.layout_in`.
-    """
-    write: Method
+    write: Provided[Method]
     """Writes to the connector.
 
     The values written via this method must show to the `read` and `peek` methods
@@ -482,10 +470,31 @@ class Connector(HasElaborate, Protocol):
     """
 
 
+class PeekableConnector(Connector, Protocol):
+    """Connector with a peek support."""
+
+    peek: Provided[Method]
+    """Returns the element that would be output from `read` without consuming the element.
+
+    This method must not be in conflict with `read`.
+    This method must be nonexclusive.
+
+    Parameters
+    ----------
+    m: TModule
+        Transactron module.
+
+    Returns
+    -------
+    MethodStruct
+        Data with layout `write.layout_in`.
+    """
+
+
 class ClearableConnector(Connector, Protocol):
     """Connector with a clear support."""
 
-    clear: Method
+    clear: Provided[Method]
     """Clears the connector.
 
     The connector must be empty the cycle after the clear regardless of `write` being run or not.
@@ -496,3 +505,7 @@ class ClearableConnector(Connector, Protocol):
     m: TModule
         Transactron module.
     """
+
+
+class ClearablePeekableConnector(PeekableConnector, ClearableConnector, Protocol):
+    """Connector with a peek and clear support."""

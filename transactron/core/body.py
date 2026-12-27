@@ -2,25 +2,25 @@ from collections import defaultdict
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from itertools import count
-from functools import cached_property
 
 from amaranth.lib.data import StructLayout
 from transactron.core.tmodule import CtrlPath, TModule
 from transactron.core.transaction_base import TransactionBase
 
 from amaranth import *
-from amaranth_types import ShapeLike, ValueLike, SrcLoc
-from typing import TYPE_CHECKING, ClassVar, NewType, NotRequired, Optional, Callable, TypedDict, Unpack, final
+from amaranth_types import ShapeLike, ValueLike
+from typing import TYPE_CHECKING, ClassVar, NewType, NotRequired, Optional, TypedDict, Unpack, final
+from collections.abc import Callable
 from transactron.utils.amaranth_ext.elaboratables import OneHotMux
 from transactron.utils.assign import AssignArg
-from transactron.utils.transactron_helpers import from_method_layout, method_def_helper
+from transactron.utils.transactron_helpers import SourceLocation, from_method_layout, method_def_helper
 from transactron.utils.typing import MethodStruct
 
 if TYPE_CHECKING:
     from .method import Method
 
 
-__all__ = ["AdapterBodyParams", "BodyParams", "Body", "TBody", "MBody"]
+__all__ = ["AdapterBodyParams", "Body", "BodyParams", "MBody", "TBody"]
 
 
 class AdapterBodyParams(TypedDict):
@@ -45,10 +45,10 @@ class Body(TransactionBase["Body"]):
         self,
         *,
         name: str,
-        owner: Optional[Elaboratable],
+        owner: Elaboratable | None,
         i: StructLayout,
         o: StructLayout,
-        src_loc: SrcLoc,
+        src_loc: SourceLocation,
         **kwargs: Unpack[BodyParams],
     ):
         super().__init__(src_loc=src_loc)
@@ -66,7 +66,7 @@ class Body(TransactionBase["Body"]):
         )
         self.nonexclusive = kwargs["nonexclusive"] if "nonexclusive" in kwargs else False
         self.single_caller = kwargs["single_caller"] if "single_caller" in kwargs else False
-        self.validate_arguments: Optional[Callable[..., ValueLike]] = (
+        self.validate_arguments: Callable[..., ValueLike] | None = (
             kwargs["validate_arguments"] if "validate_arguments" in kwargs else None
         )
         self.method_calls = defaultdict(list)
@@ -74,13 +74,16 @@ class Body(TransactionBase["Body"]):
         if self.nonexclusive:
             assert len(self.data_in.as_value()) == 0 or "combiner" in kwargs
 
-    @cached_property
-    def conditional_calls(self) -> set["Method"]:
-        return {
-            method
-            for method, calls in self.method_calls.items()
-            if any(len(ctrl_path.path) > len(self.ctrl_path.path) + 1 for ctrl_path, _, _ in calls)
-        }
+    def is_conditional(self, ctrl_path: CtrlPath) -> bool:
+        """Decides if a control path inside this body is guarded by a condition.
+
+        Arguments
+        ---------
+        ctrl_path : CtrlPath
+            A control path inside this body, e.g. of a method call.
+        """
+        assert self.ctrl_path.is_proper_prefix(ctrl_path)
+        return len(ctrl_path.path) > len(self.ctrl_path.path) + 1
 
     def _validate_arguments(self, en: Value, arg_rec: MethodStruct) -> Value:
         if self.validate_arguments is not None:

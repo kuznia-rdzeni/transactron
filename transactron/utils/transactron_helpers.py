@@ -1,8 +1,8 @@
 import os
 import sys
 from contextlib import contextmanager
-from typing import Optional, Any, Concatenate, TypeGuard
-from collections.abc import Callable, Mapping, Sequence
+from typing import Any, Concatenate, TypeIs
+from collections.abc import Callable, Mapping, Sequence, Iterable
 from .typing import ROGraph, GraphCC, MethodLayout, MethodStruct, LayoutList, LayoutListField
 from amaranth_types import SrcLoc, ShapeLike
 from inspect import Parameter, signature
@@ -12,23 +12,28 @@ from amaranth import tracer
 from amaranth.lib.data import StructLayout
 import amaranth.lib.data as data
 import dataclasses
+from warnings import deprecated
 
 
 __all__ = [
-    "longest_common_prefix",
-    "silence_mustuse",
-    "get_caller_class_name",
+    "NestedCollection",
+    "SourceLocation",
+    "SrcLoc",
+    "UniformObject",
+    "async_mock_def_helper",
+    "dataclass_asdict",
     "def_helper",
+    "extend_layout",
+    "from_method_layout",
+    "get_caller_class_name",
+    "get_src_loc",
+    "is_nested_collection",
+    "longest_common_prefix",
+    "make_layout",
     "method_def_helper",
     "mock_def_helper",
-    "async_mock_def_helper",
-    "SrcLoc",
-    "get_src_loc",
-    "local_src_loc",
-    "from_method_layout",
-    "make_layout",
-    "extend_layout",
-    "dataclass_asdict",
+    "nested_collection_items",
+    "silence_mustuse",
 ]
 
 
@@ -77,9 +82,7 @@ def longest_common_prefix[T](*seqs: Sequence[T]) -> Sequence[T]:
     return min(seqs, key=lambda s: len(s))
 
 
-def has_first_param[T, U](
-    func: Callable[..., T], name: str, tp: type[U]
-) -> TypeGuard[Callable[Concatenate[U, ...], T]]:
+def has_first_param[T, U](func: Callable[..., T], name: str, tp: type[U]) -> TypeIs[Callable[Concatenate[U, ...], T]]:
     parameters = signature(func).parameters
     return (
         len(parameters) >= 1
@@ -122,7 +125,7 @@ def method_def_helper[T](method, func: Callable[..., T], arg: MethodStruct) -> T
     return def_helper(f"method definition for {method}", func, MethodStruct, arg, **kwargs)  # type: ignore
 
 
-def get_caller_class_name(default: Optional[str] = None) -> tuple[Optional[Elaboratable], str]:
+def get_caller_class_name(default: str | None = None) -> tuple[Elaboratable | None, str]:
     try:
         for d in count(2):
             caller_frame = sys._getframe(d)
@@ -148,12 +151,37 @@ def silence_mustuse(elaboratable: Elaboratable):
         raise
 
 
-def get_src_loc(src_loc: int | SrcLoc) -> SrcLoc:
-    return tracer.get_src_loc(1 + src_loc) if isinstance(src_loc, int) else src_loc
+class SourceLocation(tuple[str, int]):
+    """Source location: a file path and a line number. Displayed as ``path:line``.
+
+    Use it for storing locations. Parameters should accept any `SrcLoc`, and convert it using `get`.
+    """
+
+    __slots__ = ()
+
+    @staticmethod
+    def get(src_loc: int | SrcLoc) -> "SourceLocation":
+        """Returns the given source location, or finds one on the call stack.
+
+        For `0`, it is the location from which the function calling `get` was called.
+        """
+        return SourceLocation(tracer.get_src_loc(1 + src_loc) if isinstance(src_loc, int) else src_loc)
+
+    def relative(self) -> "SourceLocation":
+        """Returns this location with the path relative to the current directory."""
+        return SourceLocation((os.path.relpath(self[0]), self[1]))
+
+    def __str__(self) -> str:
+        return f"{self[0]}:{self[1]}"
+
+    def __repr__(self) -> str:
+        return f"SourceLocation({tuple(self)!r})"
 
 
-def local_src_loc(src_loc: SrcLoc) -> SrcLoc:
-    return (os.path.relpath(src_loc[0]), src_loc[1])
+@deprecated("Use `SourceLocation.get` instead.")
+def get_src_loc(src_loc: int | SrcLoc) -> SourceLocation:
+    # Skips two additional stack frames: this function and the wrapper added by `deprecated`.
+    return SourceLocation.get(2 + src_loc if isinstance(src_loc, int) else src_loc)
 
 
 def from_layout_field(shape: ShapeLike | LayoutList) -> ShapeLike:
@@ -182,3 +210,50 @@ def dataclass_asdict(obj: Any) -> dict[str, Any]:
     # Workaround for dataclass.asdict calling deepcopy without a reason, see:
     # https://github.com/python/cpython/issues/88071
     return {field.name: getattr(obj, field.name) for field in dataclasses.fields(obj)}
+
+
+class UniformObject[T]:
+    """Object with attributes of type `T`."""
+
+    def __init__(self, **kwargs: T):
+        self.__dict__.update(kwargs)
+
+    # Called at runtime only for missing attributes; gives the type checker the attribute type.
+    def __getattr__(self, name: str) -> T:
+        raise AttributeError(f"'{type(self).__name__}' object has no attribute '{name}'")
+
+    def __repr__(self):
+        return f"{type(self).__name__}({vars(self)!r})"
+
+
+type NestedCollection[T] = (
+    T | list[NestedCollection[T]] | dict[str, NestedCollection[T]] | UniformObject[NestedCollection[T]]
+)
+
+
+def is_nested_collection[T](cont: Any, *t: type[T]) -> TypeIs[NestedCollection[T]]:
+    if isinstance(cont, (list, dict, UniformObject)):
+        if isinstance(cont, dict):
+            cont = cont.values()
+        elif isinstance(cont, UniformObject):
+            cont = vars(cont).values()
+        return all(is_nested_collection(elem, *t) for elem in cont)
+    elif isinstance(cont, t):
+        return True
+    else:
+        return False
+
+
+def nested_collection_items[T](collection: NestedCollection[T]) -> Iterable[tuple[tuple[int | str, ...], T]]:
+    if isinstance(collection, (list, dict, UniformObject)):
+        if isinstance(collection, dict):
+            items = collection.items()
+        elif isinstance(collection, UniformObject):
+            items = vars(collection).items()
+        else:
+            items = enumerate(collection)
+        for idx, elem in items:
+            for key, val in nested_collection_items(elem):
+                yield ((idx, *key), val)
+    else:
+        yield ((), collection)

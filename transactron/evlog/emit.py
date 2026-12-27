@@ -5,13 +5,13 @@ from amaranth import *
 from amaranth.hdl import ValueCastable
 from amaranth_types import ModuleLike, ValueLike
 
-from transactron.utils.transactron_helpers import SrcLoc, get_src_loc, local_src_loc
+from transactron.utils.transactron_helpers import SrcLoc, SourceLocation
 from transactron.utils.dependencies import DependencyContext, ListKey, SimpleKey
 
 from .event import Event, static_to_raw
 
 
-__all__ = ["EmittedEvent", "EvLogKey", "EvLogEnabledKey", "EventSource", "evlog_enabled", "get_emitted_events"]
+__all__ = ["EmittedEvent", "EvLogEnabledKey", "EvLogKey", "EventSource", "evlog_enabled", "get_emitted_events"]
 
 
 @dataclass
@@ -24,7 +24,7 @@ class EmittedEvent:
         Name of the `EventSource` which registered this site.
     event_type: type[Event]
         The event type emitted at this site.
-    location: SrcLoc
+    location: SourceLocation
         Source location of the emission site.
     trigger: Value
         Single-bit Amaranth value. The event is recorded in every cycle in
@@ -37,7 +37,7 @@ class EmittedEvent:
 
     source_name: str
     event_type: type[Event]
-    location: SrcLoc
+    location: SourceLocation
     trigger: Value
     fields: dict[str, Value]
     statics: dict[str, Any]
@@ -52,7 +52,8 @@ class EvLogKey(ListKey[EmittedEvent]):
 class EvLogEnabledKey(SimpleKey[bool]):
     """DependencyManager key for enabling the event log. If the event log
     is disabled (the default), `EventSource.emit` is a no-op and no signals
-    are synthesized."""
+    are synthesized.
+    """
 
     empty_valid = True
     default_value = False
@@ -65,7 +66,8 @@ def evlog_enabled() -> bool:
 
 def get_emitted_events() -> list[EmittedEvent]:
     """Returns all event emission sites registered during elaboration,
-    in registration order."""
+    in registration order.
+    """
     return DependencyContext.get().get_dependency(EvLogKey())
 
 
@@ -126,8 +128,8 @@ class EventSource:
         if not evlog_enabled():
             return
         trigger = Signal()
-        m.d.comb += trigger.eq(Value.cast(when).any())
-        self.top_emit(ev, when=trigger, src_loc=get_src_loc(src_loc))
+        m.d.comb += trigger.eq(Value.cast(when).bool())
+        self.top_emit(ev, when=trigger, src_loc=SourceLocation.get(src_loc))
 
     def top_emit(self, ev: Event, *, when: ValueLike = 1, src_loc: int | SrcLoc = 0):
         """Registers an event emission site.
@@ -161,8 +163,8 @@ class EventSource:
         record = EmittedEvent(
             source_name=self.name,
             event_type=cls,
-            location=local_src_loc(get_src_loc(src_loc)),
-            trigger=Value.cast(when).any(),
+            location=SourceLocation.get(src_loc).relative(),
+            trigger=Value.cast(when).bool(),
             fields=fields,
             statics=statics,
         )

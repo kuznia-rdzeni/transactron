@@ -6,7 +6,8 @@ from transactron.utils import *
 from amaranth import *
 from amaranth import tracer
 from amaranth_types import ValueLike
-from typing import TYPE_CHECKING, Annotated, Optional, Iterator, TypeAlias, TypeVar, Unpack, overload
+from typing import TYPE_CHECKING, Annotated, Optional, TypeAlias, TypeVar, Unpack, overload
+from collections.abc import Iterator
 from .transaction_base import *
 from contextlib import contextmanager
 from transactron.utils.assign import AssignArg
@@ -22,31 +23,45 @@ if TYPE_CHECKING:
     from .transaction import Transaction  # noqa: F401
 
 
-__all__ = ["MethodDir", "Provided", "Required", "Method", "Methods"]
+__all__ = ["Method", "MethodDir", "Methods", "Provided", "Required"]
 
 
 class MethodDir(enum.Enum):
     PROVIDED = enum.auto()
     REQUIRED = enum.auto()
 
+    def opposite(self) -> "MethodDir":
+        match self:
+            case MethodDir.PROVIDED:
+                return MethodDir.REQUIRED
+            case MethodDir.REQUIRED:
+                return MethodDir.PROVIDED
+
+    def under(self, other: "MethodDir") -> "MethodDir":
+        match self:
+            case MethodDir.PROVIDED:
+                return other
+            case MethodDir.REQUIRED:
+                return other.opposite()
+
 
 _T = TypeVar("_T")
-Provided: TypeAlias = Annotated[_T, MethodDir.PROVIDED]
-Required: TypeAlias = Annotated[_T, MethodDir.REQUIRED]
+Provided: TypeAlias = Annotated[_T, MethodDir.PROVIDED]  # noqa: UP040
+Required: TypeAlias = Annotated[_T, MethodDir.REQUIRED]  # noqa: UP040
 
 
 class Method(TransactionBase["Transaction | Method"]):
-    """Transactional method.
+    r"""Transactional method.
 
-    A `Method` serves to interface a module with external `Transaction`\\s
-    or `Method`\\s. It can be called by at most once in a given clock cycle.
-    When a given `Method` is called by multiple `Transaction`\\s
+    A `Method` serves to interface a module with external `Transaction`\s
+    or `Method`\s. It can be called by at most once in a given clock cycle.
+    When a given `Method` is called by multiple `Transaction`\s
     (either directly, or indirectly via another `Method`) simultaneously,
     at most one of them is run by the `TransactionManager`, and the rest
     of them must wait. (Non-exclusive methods are an exception to this
     behavior.) Calling a `Method` always takes a single clock cycle.
 
-    Data is combinationally transferred between to and from `Method`\\s
+    Data is combinationally transferred between to and from `Method`\s
     using Amaranth structures (`View` with a `StructLayout`). The transfer
     can take place in both directions at the same time: from the called
     `Method` to the caller (`data_out`) and from the caller to the called
@@ -77,7 +92,7 @@ class Method(TransactionBase["Transaction | Method"]):
     _body_ptr: Optional["Body | Method"] = None
 
     def __init__(
-        self, *, name: Optional[str] = None, i: MethodLayout = (), o: MethodLayout = (), src_loc: int | SrcLoc = 0
+        self, *, name: str | None = None, i: MethodLayout = (), o: MethodLayout = (), src_loc: int | SrcLoc = 0
     ):
         """
         Parameters
@@ -93,7 +108,7 @@ class Method(TransactionBase["Transaction | Method"]):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        super().__init__(src_loc=get_src_loc(src_loc))
+        super().__init__(src_loc=SourceLocation.get(src_loc))
         self.owner, owner_name = get_caller_class_name(default="$method")
         self.name = name or tracer.get_var_name(depth=2, default=owner_name)
         self.ready = Signal(name=self.owned_name + "_ready")
@@ -110,7 +125,7 @@ class Method(TransactionBase["Transaction | Method"]):
         return self.data_out.shape()
 
     @staticmethod
-    def like(other: "Method", *, name: Optional[str] = None) -> "Method":
+    def like(other: "Method", *, name: str | None = None) -> "Method":
         """Constructs a new `Method` based on another.
 
         The returned `Method` has the same input/output data layouts as the
@@ -240,7 +255,7 @@ class Method(TransactionBase["Transaction | Method"]):
         )
         self._set_impl(body)
 
-        m.d.av_comb += body.ready.eq(ready)
+        m.d.av_comb += body.ready.eq(Value.cast(ready).bool())
         m.d.top_comb += body.data_out.eq(out)
         with body.context(m):
             with m.AvoidedIf(body.run):
@@ -257,7 +272,7 @@ class Method(TransactionBase["Transaction | Method"]):
         DependencyContext.get().add_dependency(DefinedMethodsKey(), self)
 
     def __call__(
-        self, m: TModule, arg: Optional[AssignArg] = None, /, enable_call: ValueLike = C(1), **kwargs: AssignArg
+        self, m: TModule, arg: AssignArg | None = None, /, enable_call: ValueLike = C(1), **kwargs: AssignArg
     ) -> MethodStruct:
         """Call a method.
 
@@ -327,9 +342,9 @@ class Method(TransactionBase["Transaction | Method"]):
         return self.data_out
 
     def __repr__(self) -> str:
-        return "(method {})".format(self.name)
+        return f"(method {self.name})"
 
-    def debug_signals(self) -> ValueBundle:
+    def debug_signals(self) -> DebugBundle:
         return [self.ready, self.run, self.data_in, self.data_out]
 
 
@@ -374,7 +389,7 @@ class Methods(Sequence[Method]):
             self_method.provide(method)
 
     def __call__(
-        self, m: TModule, arg: Optional[AssignArg] = None, /, enable_call: ValueLike = C(1), **kwargs: AssignArg
+        self, m: TModule, arg: AssignArg | None = None, /, enable_call: ValueLike = C(1), **kwargs: AssignArg
     ) -> MethodStruct:
         if len(self._methods) != 1:
             raise RuntimeError("calling Methods only allowed when count=1")
@@ -392,5 +407,5 @@ class Methods(Sequence[Method]):
     def __len__(self) -> int:
         return len(self._methods)
 
-    def debug_signals(self) -> ValueBundle:
+    def debug_signals(self) -> DebugBundle:
         return {method.name: method.debug_signals() for method in self._methods}

@@ -29,6 +29,7 @@ from transactron.evlog.log import DecodedEvent
 from transactron.testing import TestCaseWithSimulator, TestbenchContext
 from transactron.testing.evlog import capture_evlog
 from transactron.utils.dependencies import DependencyContext
+from transactron.utils.transactron_helpers import SourceLocation
 
 
 class UnitKind(IntEnum):
@@ -149,6 +150,7 @@ class TestEvLogCapture(TestCaseWithSimulator):
 
         loaded = EventLog.load(path)
         assert loaded.schema == log.schema
+        assert all(isinstance(site.location, SourceLocation) for site in loaded.schema.sites)
         assert loaded.raw == log.raw
         assert loaded.decoded() == log.decoded()
 
@@ -181,7 +183,7 @@ def make_synthetic_log() -> EventLog:
             EventSiteSchema(
                 source_name="test.src",
                 event_name="test.insn_start",
-                location=("file.py", 1),
+                location=SourceLocation(("file.py", 1)),
                 fields=[
                     EventFieldSchema(name="tag", width=4),
                     EventFieldSchema(name="pc", width=8),
@@ -192,7 +194,7 @@ def make_synthetic_log() -> EventLog:
             EventSiteSchema(
                 source_name="test.src",
                 event_name="test.insn_done",
-                location=("file.py", 2),
+                location=SourceLocation(("file.py", 2)),
                 fields=[EventFieldSchema(name="tag", width=4)],
                 statics={"note": "bye"},
             ),

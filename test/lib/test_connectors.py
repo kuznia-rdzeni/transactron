@@ -1,6 +1,5 @@
 import pytest
 import random
-from typing import TypeAlias
 from collections import defaultdict
 
 from amaranth import *
@@ -26,7 +25,7 @@ class RevConnect(Elaboratable):
         return self.connect
 
 
-FIFO_Like: TypeAlias = FIFO | Forwarder | Connect | RevConnect | Pipe
+type FIFO_Like = FIFO | Forwarder | Connect | RevConnect | Pipe
 
 
 class TestFifoBase(TestCaseWithSimulator):
@@ -91,8 +90,7 @@ class TestForwarder(TestFifoBase):
                 await forward_check(sim, x)
 
             # load the overflow buffer
-            res = await m.write.call_try(sim, data=42)
-            assert res is not None
+            await m.write.call_must(sim, data=42)
 
             # writes are not possible now
             res = await m.write.call_try(sim, data=42)

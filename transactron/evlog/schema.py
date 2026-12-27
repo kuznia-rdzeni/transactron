@@ -1,21 +1,21 @@
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 
 from dataclasses_json import dataclass_json
 
-from transactron.utils.transactron_helpers import SrcLoc
+from transactron.utils.transactron_helpers import SourceLocation
 
 from .emit import EmittedEvent
 
 
 __all__ = [
-    "SignalHandle",
-    "EventFieldSchema",
-    "EventSiteSchema",
     "EvLogSchema",
+    "EventFieldSchema",
     "EventSiteLocation",
+    "EventSiteSchema",
     "GeneratedEvLog",
+    "SignalHandle",
     "schema_from_records",
 ]
 
@@ -56,7 +56,7 @@ class EventSiteSchema:
         Name of the `EventSource` which registered this site.
     event_name: str
         Registered name of the emitted event type.
-    location: SrcLoc
+    location: SourceLocation
         Source location of the emission site.
     fields: list[EventFieldSchema]
         Dynamic fields, in declaration order. Raw event records store field
@@ -67,7 +67,7 @@ class EventSiteSchema:
 
     source_name: str
     event_name: str
-    location: SrcLoc
+    location: SourceLocation
     fields: list[EventFieldSchema]
     statics: dict[str, Any]
 
@@ -130,12 +130,13 @@ class GeneratedEvLog:
 
     schema: EvLogSchema
     site_locations: list[EventSiteLocation]
-    triggers_location: Optional[SignalHandle] = None
+    triggers_location: SignalHandle | None = None
 
 
-def schema_from_records(records: Iterable[EmittedEvent], metadata: Optional[dict[str, Any]] = None) -> EvLogSchema:
+def schema_from_records(records: Iterable[EmittedEvent], metadata: dict[str, Any] | None = None) -> EvLogSchema:
     """Builds an event log schema from the emission sites registered during
-    elaboration (see `get_emitted_events`)."""
+    elaboration (see `get_emitted_events`).
+    """
     sites: list[EventSiteSchema] = []
     for rec in records:
         fields_schema: list[EventFieldSchema] = []

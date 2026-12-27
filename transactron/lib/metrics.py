@@ -1,35 +1,31 @@
 from dataclasses import dataclass, field
 from amaranth.lib.data import ArrayLayout, StructLayout
 from dataclasses_json import dataclass_json
-from typing import Optional, TypeVar
 from abc import ABC
 from enum import Enum
 
 from amaranth import *
 from amaranth.utils import bits_for, ceil_log2, exact_log2
 
-from transactron.utils import OneHotSwitchDynamic, ValueBundle, logging
+from transactron.utils import OneHotSwitchDynamic, DebugBundle, logging
 from transactron import Method, Methods, def_methods, TModule
 from transactron.lib import WideFifo, AsyncMemoryBank
 from transactron.utils.amaranth_ext.functions import and_value, max_value, min_value, or_value, sum_value, popcount
 from transactron.utils.dependencies import ListKey, DependencyContext, SimpleKey
 
 __all__ = [
-    "MetricRegisterModel",
-    "MetricModel",
-    "HwMetric",
-    "HwCounter",
-    "TaggedCounter",
-    "HwExpHistogram",
-    "WideFIFOLatencyMeasurer",
     "FIFOLatencyMeasurer",
-    "TaggedLatencyMeasurer",
     "HardwareMetricsManager",
+    "HwCounter",
+    "HwExpHistogram",
+    "HwMetric",
     "HwMetricsEnabledKey",
+    "MetricModel",
+    "MetricRegisterModel",
+    "TaggedCounter",
+    "TaggedLatencyMeasurer",
+    "WideFIFOLatencyMeasurer",
 ]
-
-
-_T_Method = TypeVar("_T_Method", Method, Methods)
 
 
 @dataclass_json
@@ -192,7 +188,7 @@ class HwMetric(ABC, MetricModel):
         return DependencyContext.get().get_dependency(HwMetricsEnabledKey())
 
     @staticmethod
-    def wrap_method(method: _T_Method) -> _T_Method:
+    def wrap_method[T: Method | Methods](method: T) -> T:
         if not HwMetric.metrics_enabled():
             if isinstance(method, Method):
                 method.__class__ = DummyMethod
@@ -225,7 +221,6 @@ class HwCounter(Elaboratable, HwMetric):
         ways: int
             The number of users of this counter.
         """
-
         super().__init__(fully_qualified_name, description)
 
         self.count = HwMetricRegister("count", width_bits, "the value of the counter")
@@ -305,7 +300,6 @@ class TaggedCounter(Elaboratable, HwMetric):
         ways: int
             The number of users of this counter.
         """
-
         super().__init__(fully_qualified_name, description)
 
         if isinstance(tags, range) or isinstance(tags, list):
@@ -420,7 +414,6 @@ class HwExpHistogram(Elaboratable, HwMetric):
         ways: int
             The number of users of this metric.
         """
-
         super().__init__(fully_qualified_name, description)
         self.bucket_count = bucket_count
         self.sample_width = sample_width
@@ -483,12 +476,12 @@ class HwExpHistogram(Elaboratable, HwMetric):
         def sample_or_default(method: Method, default: Value) -> Value:
             return Mux(method.run, method.data_in.sample, default)
 
-        method_min_samples = [sample_or_default(m, C((1 << self.sample_width)) - 1) for m in self.add]
+        method_min_samples = [sample_or_default(m, C(1 << self.sample_width) - 1) for m in self.add]
         method_max_samples = [sample_or_default(m, C(0)) for m in self.add]
 
-        min_sample = min_value(self.min.value, method_min_samples)
-        max_sample = max_value(self.max.value, method_max_samples)
-        sample_sum = sum_value(self.sum.value, method_max_samples)
+        min_sample = min_value(self.min.value, *method_min_samples)
+        max_sample = max_value(self.max.value, *method_max_samples)
+        sample_sum = sum_value(self.sum.value, *method_max_samples)
 
         m.d.sync += self.min.value.eq(min_sample)
         m.d.sync += self.max.value.eq(max_sample)
@@ -533,7 +526,7 @@ class WideFIFOLatencyMeasurer(Elaboratable):
         slots_number: int,
         max_latency: int,
         max_start_count: int = 1,
-        max_stop_count: Optional[int] = None,
+        max_stop_count: int | None = None,
         ways: int = 1,
     ):
         """
@@ -819,7 +812,7 @@ class TaggedLatencyMeasurer(Elaboratable):
         st_stop_init = [2**self.slots_number - 1 for _ in range(len(self.stop))]
         slots_taken_stop = Signal(ArrayLayout(self.slots_number, len(self.stop)), init=st_stop_init)
 
-        m.d.sync += slots_taken.eq(or_value(slots_taken_start, and_value(slots_taken_stop, slots_taken)))
+        m.d.sync += slots_taken.eq(or_value(*slots_taken_start, and_value(*slots_taken_stop, slots_taken)))
 
         epoch = Signal(epoch_width)
 
@@ -828,13 +821,13 @@ class TaggedLatencyMeasurer(Elaboratable):
         @def_methods(m, self.start)
         def _(k: int, slot: Value):
             m.d.comb += slots_taken_start[k].eq(1 << slot)
-            self.log.error(m, (slots_taken & (1 << slot)).any(), "taken slot {} taken again", slot)
+            self.log.error(m, slots_taken.bit_select(slot, 1), "taken slot {} taken again", slot)
             self.slots.write[k](m, addr=slot, data=epoch)
 
         @def_methods(m, self.stop)
         def _(k: int, slot: Value):
             m.d.comb += slots_taken_stop[k].eq(~(C(1, self.slots_number) << slot))
-            self.log.error(m, ~(slots_taken & (1 << slot)).any(), "free slot {} freed again", slot)
+            self.log.error(m, ~slots_taken.bit_select(slot, 1), "free slot {} freed again", slot)
             ret = self.slots.read[k](m, addr=slot)
             # The result of subtracting two unsigned n-bit is a signed (n+1)-bit value,
             # so we need to cast the result and discard the most significant bit.
@@ -879,7 +872,7 @@ class HardwareMetricsManager:
     """
 
     def __init__(self):
-        self._metrics: Optional[dict[str, HwMetric]] = None
+        self._metrics: dict[str, HwMetric] | None = None
 
     def _collect_metrics(self) -> dict[str, HwMetric]:
         # We lazily collect all metrics so that the metrics manager can be
@@ -896,9 +889,7 @@ class HardwareMetricsManager:
         return metrics
 
     def get_metrics(self) -> dict[str, HwMetric]:
-        """
-        Returns all metrics registered in the circuit.
-        """
+        """Returns all metrics registered in the circuit."""
         if self._metrics is None:
             self._metrics = self._collect_metrics()
         return self._metrics
@@ -916,20 +907,17 @@ class HardwareMetricsManager:
             the metric is a histogram, the 'reg_name' could be 'min'
             or 'bucket-32'.
         """
-
         metrics = self.get_metrics()
         if metric_name not in metrics:
             raise RuntimeError(f"Couldn't find metric '{metric_name}'")
         return metrics[metric_name].signals[reg_name]
 
-    def debug_signals(self) -> ValueBundle:
-        """
-        Returns tree-like SignalBundle composed of all metric registers.
-        """
+    def debug_signals(self) -> DebugBundle:
+        """Returns tree-like SignalBundle composed of all metric registers."""
         metrics = self.get_metrics()
 
         def rec(metric_names: list[str], depth: int = 1):
-            bundle: list[ValueBundle] = []
+            bundle: list[DebugBundle] = []
             components: dict[str, list[str]] = {}
 
             for metric in metric_names:

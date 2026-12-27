@@ -9,7 +9,7 @@ import random
 import contextlib
 
 from collections import deque
-from typing import Iterable, Callable
+from collections.abc import Iterable, Callable
 from transactron.core.keys import TransactionsKey
 
 from transactron.testing import TestCaseWithSimulator, TestbenchIO, data_layout
@@ -19,7 +19,7 @@ from transactron.lib import Adapter, AdapterTrans
 
 from transactron.core import Priority
 from transactron.core.schedulers import trivial_roundrobin_cc_scheduler, eager_deterministic_cc_scheduler
-from transactron.core.manager import TransactionScheduler
+from transactron.core.manager import TransactionScheduler, TransactionManager
 from transactron.testing.test_circuit import SimpleTestCircuit
 from transactron.utils.dependencies import DependencyContext, DependencyManager
 
@@ -123,7 +123,7 @@ class TestTransactionConflict(TestCaseWithSimulator):
             elif self.out2_expected and x == self.out2_expected[0]:
                 self.out2_expected.popleft()
             else:
-                assert False, "%d not found in any of the queues" % x
+                assert False, f"{x} not found in any of the queues"
 
         return self.make_process(self.m.out, prob, self.out_stream, tgt, chk)
 
@@ -188,7 +188,7 @@ class TransactionPriorityTestCircuit(PriorityTestCircuit):
         with transaction1.body(m, ready=self.r1):
             m.d.comb += self.t1.eq(1)
 
-        with transaction2.body(m, ready=self.r2):
+        with transaction2.body(m, ready=Mux(self.r2, 4, 0)):
             m.d.comb += self.t2.eq(1)
 
         self.make_relations(transaction1, transaction2)
@@ -653,10 +653,12 @@ class TestTransactionOutsideElaborate(TestCaseWithSimulator):
 
 
 class AlwaysCicruit(Elaboratable):
-    def __init__(self):
+    def __init__(self, nested):
         self.trans_ready = Signal()
         self.ready = Signal()
         self.ok = Signal()
+
+        self.nested = nested
 
     def elaborate(self, platform):
         m = TModule()
@@ -667,16 +669,23 @@ class AlwaysCicruit(Elaboratable):
         def _():
             pass
 
-        with Transaction().always_body(m, ready=self.trans_ready):
-            method(m)
-            m.d.comb += self.ok.eq(1)
+        if not self.nested:
+            with Transaction().always_body(m, ready=self.trans_ready):
+                method(m)
+                m.d.comb += self.ok.eq(1)
+        else:
+            with Transaction().body(m, ready=self.trans_ready):
+                with Transaction().always_body(m):
+                    method(m)
+                    m.d.comb += self.ok.eq(1)
 
         return m
 
 
+@pytest.mark.parametrize("nested", [False, True])
 class TestAlways(TestCaseWithSimulator):
-    def test_always_call_ok(self):
-        m = AlwaysCicruit()
+    def test_always_call_ok(self, nested):
+        m = AlwaysCicruit(nested)
         dut = SimpleTestCircuit(m)
 
         async def process(sim):
@@ -690,8 +699,8 @@ class TestAlways(TestCaseWithSimulator):
         with self.run_simulation(dut) as sim:
             sim.add_testbench(process)
 
-    def test_always_call_fail(self):
-        m = AlwaysCicruit()
+    def test_always_call_fail(self, nested):
+        m = AlwaysCicruit(nested)
         dut = SimpleTestCircuit(m)
 
         async def process(sim):

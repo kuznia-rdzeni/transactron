@@ -157,8 +157,7 @@ class TestStreamSource(TestCaseWithSimulator):
             # Consumer becomes ready, and we write at the same time
             # This should work because buffer is emptied in the same cycle
             sim.set(source.o.ready, 1)
-            result = await m.write.call_try(sim, data=20)
-            assert result is not None, "Write should succeed when buffer is being emptied"
+            await m.write.call_must(sim, data=20)
 
             # After the tick, the second write should have completed
             # Stream should still be valid but ready should be deasserted (next value is here)
@@ -256,7 +255,6 @@ class TestStreamIntegration(TestCaseWithSimulator):
 
     def test_producer_consumer_integration(self):
         """Test amaranth stream -> transactron -> amaranth stream roundtrip"""
-
         m = TestStreamIntegration.StreamToTransactronToStreamCircuit(self.data_width)
         circuit = SimpleTestCircuit(m)
         test_data = [random.randrange(2**self.data_width) for _ in range(20)]
@@ -287,7 +285,6 @@ class TestStreamIntegration(TestCaseWithSimulator):
 
     def test_backpressure(self):
         """Test that backpressure works correctly through the chain"""
-
         m = TestStreamIntegration.StreamToTransactronToStreamCircuit(self.data_width)
         circuit = SimpleTestCircuit(m)
 
@@ -320,7 +317,6 @@ class TestStreamIntegration(TestCaseWithSimulator):
 
     def test_stream_passthrough(self):
         """Test transactron -> amaranth stream -> transactron roundtrip"""
-
         m = TestStreamIntegration.TransactronToStreamToTransactronCircuit(self.data_width)
         circuit = SimpleTestCircuit(m)
         test_data = [random.randrange(2**self.data_width) for _ in range(20)]
@@ -343,7 +339,6 @@ class TestStreamIntegration(TestCaseWithSimulator):
 
         Make producer and consumer ready only on subset of cycles
         """
-
         p_producer = 0.5
         p_consumer = 0.5
         test_data = [random.randint(0, 2**self.data_width - 1) for _ in range(1000)]

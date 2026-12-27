@@ -73,11 +73,11 @@ class TestMethodMap(TestCaseWithSimulator):
         imeth = TestbenchIO(Adapter(i=self.layout, o=self.layout))
         ometh = TestbenchIO(Adapter(i=self.layout, o=self.layout))
 
-        @def_method_mock(lambda: imeth)
+        @def_method_mock(imeth)
         def imeth_mock(data):
             return {"data": data + 1}
 
-        @def_method_mock(lambda: ometh)
+        @def_method_mock(ometh)
         def ometh_mock(data):
             return {"data": data - 1}
 
@@ -114,7 +114,7 @@ class TestMethodFilter(TestCaseWithSimulator):
     def test_method_filter_with_methods(self):
         cmeth = TestbenchIO(Adapter(i=self.layout, o=data_layout(1)))
 
-        @def_method_mock(lambda: cmeth)
+        @def_method_mock(cmeth)
         def cmeth_mock(data):
             return {"data": data % 2}
 
@@ -235,12 +235,14 @@ class NonexclusiveWrapperTestCircuit(Elaboratable):
         self.callers = callers
         self.sources: list[list[TestbenchIO]] = []
 
+        layout = data_layout(self.iosize)
+
+        self.target = TestbenchIO(Adapter(i=layout, o=layout))
+
     def elaborate(self, platform):
         m = TModule()
 
-        layout = data_layout(self.iosize)
-
-        m.submodules.target = self.target = TestbenchIO(Adapter(i=layout, o=layout))
+        m.submodules.target = self.target
 
         for i in range(self.wrappers):
             nonex = NonexclusiveWrapper.create(self.target.adapter.iface).use(m)
@@ -273,7 +275,7 @@ class TestNonexclusiveWrapper(TestCaseWithSimulator):
 
             return process
 
-        @def_method_mock(lambda: m.target)
+        @def_method_mock(m.target)
         def target(data):
             return {"data": data + 1}
 
@@ -282,16 +284,67 @@ class TestNonexclusiveWrapper(TestCaseWithSimulator):
             for i in range(wrappers):
                 sim.add_testbench(caller_process(i))
 
-    def test_no_conflict(self):
-        m = NonexclusiveWrapperTestCircuit(1, 1, 2)
+    def test_no_conflict_and_fail(self):
+        with pytest.raises(AssertionError):
+            m = NonexclusiveWrapperTestCircuit(1, 1, 2)
+
+            async def process(sim: TestbenchContext):
+                await CallTrigger(sim).call(m.sources[0][0], data=1).call(m.sources[0][1], data=2).until_done()
+                # this should try to run and hit assertion in the wrapper
+
+            @def_method_mock(m.target)
+            def target(data):
+                return {"data": data + 1}
+
+            with self.run_simulation(m) as sim:
+                sim.add_testbench(process)
+
+
+class AlwaysReadyWrapperTestCircuit(Elaboratable):
+    def __init__(self, layout):
+        self.layout = layout
+        self.method = Method(i=layout, o=layout)
+        self.ready = Signal()
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        m.submodules.arw = arw = AlwaysReadyWrapper(self.layout, self.layout)
+
+        @def_method(m, arw.target, ready=self.ready)
+        def _(arg):
+            return arg
+
+        self.method.provide(arw.method)
+
+        return m
+
+
+class TestAlwaysReadyWrapper(TestCaseWithSimulator):
+    def test_call_ok(self):
+        tb = AlwaysReadyWrapperTestCircuit(data_layout(4))
+        self.m = SimpleTestCircuit(tb)
 
         async def process(sim: TestbenchContext):
-            res1, res2 = await CallTrigger(sim).call(m.sources[0][0], data=1).call(m.sources[0][1], data=2).until_done()
-            assert res1 is not None and res2 is not None  # there was no conflict, however the result is undefined
+            sim.set(tb.ready, 1)
+            ret = await self.m.method.call(sim, data=5)
+            assert ret.data == 5
 
-        @def_method_mock(lambda: m.target)
-        def target(data):
-            return {"data": data + 1}
+            # even if not ready, if not called - everything is fine
+            sim.set(tb.ready, 0)
+            await sim.tick()
 
-        with self.run_simulation(m) as sim:
+        with self.run_simulation(self.m) as sim:
             sim.add_testbench(process)
+
+    def test_call_not_ready(self):
+        tb = AlwaysReadyWrapperTestCircuit(data_layout(4))
+        self.m = SimpleTestCircuit(tb)
+
+        async def process(sim: TestbenchContext):
+            sim.set(tb.ready, 0)
+            await self.m.method.call(sim, data=5)
+
+        with pytest.raises(AssertionError):
+            with self.run_simulation(self.m) as sim:
+                sim.add_testbench(process)

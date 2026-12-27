@@ -1,20 +1,34 @@
 from abc import abstractmethod
-from typing import Optional, Unpack
+from typing import Unpack
 from amaranth import *
 from amaranth.lib.wiring import Component, In, Out
 from amaranth.lib.data import StructLayout, View
 
-from ..utils import SrcLoc, get_src_loc, MethodStruct, MethodLayout, ValueBundle
+from ..utils import SrcLoc, SourceLocation, MethodStruct, MethodLayout, DebugBundle
 from ..core import *
 
 __all__ = [
+    "Adapter",
     "AdapterBase",
     "AdapterTrans",
-    "Adapter",
 ]
 
 
 class AdapterBase(Component):
+    """Base class for adapters.
+
+    Adapters allow to control Transactron methods using plain Amaranth
+    signals. There are two kinds of adapters:
+
+    * `AdapterTrans` controls an existing method using a new transaction.
+      Typically used for calling methods from testbenches.
+    * `Adapter` provides an implementation for a declared, undefined method.
+      Typically used for defining mocks in testbenches.
+
+    For testbench usage, adapters are usually combined with `TestbenchIO`,
+    which can be automatically created using `SimpleTestCircuit`.
+    """
+
     data_in: MethodStruct
     data_out: MethodStruct
     en: Signal
@@ -24,7 +38,7 @@ class AdapterBase(Component):
         super().__init__({"data_in": In(layout_in), "data_out": Out(layout_out), "en": In(1), "done": Out(1)})
         self.iface = iface
 
-    def debug_signals(self) -> ValueBundle:
+    def debug_signals(self) -> DebugBundle:
         return [self.en, self.done, self.data_in, self.data_out]
 
     @abstractmethod
@@ -56,9 +70,7 @@ class AdapterTrans(AdapterBase):
     iface: Required[Method]
     """The method called by the `AdapterTrans`."""
 
-    def __init__(
-        self, name: Optional[str] = None, i: MethodLayout = [], o: MethodLayout = [], src_loc: int | SrcLoc = 0
-    ):
+    def __init__(self, name: str | None = None, i: MethodLayout = [], o: MethodLayout = [], src_loc: int | SrcLoc = 0):
         """
         Parameters
         ----------
@@ -72,7 +84,7 @@ class AdapterTrans(AdapterBase):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        self.src_loc = get_src_loc(src_loc)
+        self.src_loc = SourceLocation.get(src_loc)
         method = Method(name=name, i=i, o=o, src_loc=self.src_loc)
         super().__init__(method, method.layout_in, method.layout_out)
 
@@ -88,8 +100,8 @@ class AdapterTrans(AdapterBase):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        src_loc = get_src_loc(src_loc)
-        adapter = AdapterTrans(i=method.layout_in, o=method.layout_out, src_loc=src_loc)
+        src_loc = SourceLocation.get(src_loc)
+        adapter = AdapterTrans(name=method.name, i=method.layout_in, o=method.layout_out, src_loc=src_loc)
         adapter.iface.provide(method)
         return adapter
 
@@ -136,7 +148,7 @@ class Adapter(AdapterBase):
 
     def __init__(
         self,
-        name: Optional[str] = None,
+        name: str | None = None,
         i: MethodLayout = [],
         o: MethodLayout = [],
         src_loc: int | SrcLoc = 0,
@@ -158,7 +170,7 @@ class Adapter(AdapterBase):
             Keyword arguments for `Method` body that will be created.
             See `transactron.core.Method.body` for parameters description.
         """
-        method = Method(name=name, i=i, o=o, src_loc=get_src_loc(src_loc))
+        method = Method(name=name, i=i, o=o, src_loc=SourceLocation.get(src_loc))
         super().__init__(method, method.layout_out, method.layout_in)
         self.validators: list[tuple[View[StructLayout], Signal]] = []
         self.with_validate_arguments: bool = False
@@ -179,8 +191,8 @@ class Adapter(AdapterBase):
             Keyword arguments for `Method` body that will be created.
             See `transactron.core.Method.body` for parameters description.
         """
-        src_loc = get_src_loc(src_loc)
-        adapter = Adapter(i=method.layout_in, o=method.layout_out, src_loc=src_loc, **kwargs)
+        src_loc = SourceLocation.get(src_loc)
+        adapter = Adapter(name=method.name, i=method.layout_in, o=method.layout_out, src_loc=src_loc, **kwargs)
         method.provide(adapter.iface)
         return adapter
 
@@ -188,7 +200,7 @@ class Adapter(AdapterBase):
         self.kwargs.update(kwargs)
         return self
 
-    def set(self, with_validate_arguments: Optional[bool]):
+    def set(self, with_validate_arguments: bool | None):
         if with_validate_arguments is not None:
             self.with_validate_arguments = with_validate_arguments
         return self

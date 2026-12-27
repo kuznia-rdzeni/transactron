@@ -1,5 +1,5 @@
 from collections.abc import Callable, Iterable
-from typing import Any
+from typing import Any, ClassVar
 import logging
 import itertools
 
@@ -13,10 +13,10 @@ from .tick_count import TicksKey
 
 
 __all__ = [
-    "make_logging_process",
-    "parse_logging_level",
     "HDLLogWrapper",
     "HDLLogWrapperComponent",
+    "make_logging_process",
+    "parse_logging_level",
 ]
 
 
@@ -58,7 +58,7 @@ class _LogFormatter(logging.Formatter):
     red = "\033[0;31m"
     reset = "\033[0m"
 
-    loglevel2colour = {
+    loglevel2colour: ClassVar[dict[int, str]] = {
         logging.DEBUG: grey + "{}" + reset,
         logging.INFO: magenta + "{}" + reset,
         logging.WARNING: yellow + "{}" + reset,
@@ -91,9 +91,8 @@ def make_logging_process(level: tlog.LogLevel, namespace_regexp: str, on_error: 
             logger = root_logger.getChild(record.logger_name)
             logger.log(
                 record.level,
-                "[%s:%d] %s",
-                record.location[0],
-                record.location[1],
+                "[%s] %s",
+                record.location,
                 formatted_msg,
             )
 
@@ -118,9 +117,7 @@ def make_logging_process(level: tlog.LogLevel, namespace_regexp: str, on_error: 
 
 
 class HDLLogWrapper(Elaboratable):
-    """
-    Wrapper for a module to enable `utils.logging` backend for printing in HDL simulation.
-    """
+    """Wrapper for a module to enable `utils.logging` backend for printing in HDL simulation."""
 
     def __init__(
         self,
@@ -168,9 +165,7 @@ class HDLLogWrapper(Elaboratable):
 
 
 class HDLLogWrapperComponent(HDLLogWrapper, Component):
-    """
-    `HDLLogWrapper` variant for use with `Component`.
-    """
+    """`HDLLogWrapper` variant for use with `Component`."""
 
     def __init__(
         self,

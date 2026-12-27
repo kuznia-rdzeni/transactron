@@ -8,11 +8,12 @@ dynamic = ["version"]
 readme = "README.md"
 description = "Hardware transactions library for Amaranth"
 dependencies = [
-    "amaranth ~= 0.5.8",
-    "amaranth-stubs ~= 0.5.0.5",
+    "amaranth ~= 0.5.10",
+    "amaranth-stubs ~= 0.5.0.11",
     "dataclasses-json ~= 0.6.3",
     "tabulate ~= 0.9.0",
-    "networkx ~= 3.4.2"
+    "networkx ~= 3.4.2",
+    "dd ~= 0.6.0"
 ]
 requires-python = ">=3.13"
 classifiers = [
@@ -31,7 +32,7 @@ license-files = [ "LICENSE" ]
 [project.optional-dependencies]
 testing = [
     "pytest >= 8.0.0, < 10.0",
-    "hypothesis <= 6.99.6, < 6.153",
+    "hypothesis >= 6.99.6, < 6.174",
 ]
 
 [dependency-groups]
@@ -41,10 +42,10 @@ lint = [
     "pre-commit == 2.16.0",
 ]
 test = [
-    "pytest == 8.0.0",
+    "pytest == 9.2.0",
     "pytest-xdist == 3.5.0",
     "pytest-cov == 7.1.0",
-    "hypothesis == 6.99.6",
+    "hypothesis == 6.173.0",
 ]
 docs = [
     "Sphinx == 9.1.0",
@@ -63,10 +64,19 @@ dev = [
 transactron-prof = "transactron.cmd.tprof:main"
 transactron-evlog = "transactron.cmd.evlog:main"
 
+[project.entry-points.pytest11]
+transactron = "_transactron_pytestplugin"
+
+[tool.setuptools]
+py-modules = ["_transactron_pytestplugin"]
+
+[tool.setuptools.packages.find]
+include = ["transactron*"]
+
 [tool.setuptools_scm]
 
 [tool.pyright]
-include = ["transactron", "test", "scripts"]
+include = ["transactron", "_transactron_pytestplugin.py", "test", "scripts"]
 reportMissingImports = true
 reportMissingTypeStubs = false
 reportWildcardImportFromLibrary = false
@@ -88,12 +98,26 @@ select = [
     "Q",    # flake8-quotes
     "RSE",  # flake8-raise
     "FLY",  # flynt (don't use old style formatting)
-    "PLE"   # pylint error
+    "PLE",  # pylint error
+    "RUF",  # ruff-specific rules
+    "UP",   # pyupgrade
+    "D",    # pydocstyle
 ]
 ignore = [
-    "F403", # star imports
-    "F405"  # use of name from star imports
+    "F403",   # star imports
+    "F405",   # use of name from star imports
+    "RUF005", # does not like list concatenation for some reason
+    "RUF021", # requires redundant parentheses around and expressions
+    "RUF100", # unused noqa, seems nice but does spurious reports
+    "UP037",  # remove quotes from type annotation (TODO py3.14)
+    "D1",     # missing docstrings
+    "D205",   # blank line after summary (TODO)
+    "D400",   # summary ends with a period (TODO)
+    "D401",   # imperative mood
 ]
+
+[tool.ruff.lint.pydocstyle]
+convention = "numpy"
 
 [tool.ruff.lint.pep8-naming]
 ignore-names = ["OneHotCase", "OneHotSwitch", "OneHotSwitchDynamic"]
@@ -103,9 +127,9 @@ ignore-names = ["OneHotCase", "OneHotSwitch", "OneHotSwitchDynamic"]
 "transactron/cmd/**" = ["T20"]
 "transactron/core/manager.py" = ["T20"]
 
-[tool.pytest.ini_options]
-minversion = "7.2.2"
-testpaths = "tests"
+[tool.pytest]
+minversion = "9.0"
+testpaths = ["test"]
 norecursedirs = ['*.egg', '.*', 'build', 'dist', 'venv', '__traces__', '__pycache__']
 filterwarnings = [
     "ignore:cannot collect test class 'TestbenchContext':pytest.PytestCollectionWarning",

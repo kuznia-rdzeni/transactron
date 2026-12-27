@@ -5,7 +5,7 @@ import json
 import re
 import signal
 import sys
-from typing import Any, Optional
+from typing import Any
 
 from transactron.evlog.event import get_event_class
 from transactron.evlog.log import EventLog
@@ -15,7 +15,8 @@ from transactron.evlog.schema import EventSiteSchema
 def site_field_types(site: EventSiteSchema) -> dict[str, Any]:
     """Returns the declared field types of the site's event, or an empty
     mapping if the event type is not registered (its defining module was
-    not imported)."""
+    not imported).
+    """
     try:
         return dict(get_event_class(site.event_name)._field_types)
     except KeyError:
@@ -65,11 +66,10 @@ def print_schema(log: EventLog, out):
     for idx, site in enumerate(log.schema.sites):
         fields = ", ".join(f"{field.name}[{field.width}]" for field in site.fields)
         statics = "".join(f" {name}={value}" for name, value in site.statics.items())
-        location = f"{site.location[0]}:{site.location[1]}"
-        print(f"{idx:>4} {site.source_name} {site.event_name} ({fields}){statics}  [{location}]", file=out)
+        print(f"{idx:>4} {site.source_name} {site.event_name} ({fields}){statics}  [{site.location}]", file=out)
 
 
-def print_events(log: EventLog, out, *, mode: str, name_filter: Optional[str], cycles: Optional[str]):
+def print_events(log: EventLog, out, *, mode: str, name_filter: str | None, cycles: str | None):
     sites = log.schema.sites
 
     selected = set(range(len(sites)))
@@ -104,7 +104,7 @@ def print_events(log: EventLog, out, *, mode: str, name_filter: Optional[str], c
         )
 
 
-def main(argv: Optional[list[str]] = None):
+def main(argv: list[str] | None = None):
     # Die silently when the output is piped to e.g. `head`.
     if hasattr(signal, "SIGPIPE"):
         signal.signal(signal.SIGPIPE, signal.SIG_DFL)

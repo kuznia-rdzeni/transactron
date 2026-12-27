@@ -5,8 +5,9 @@ from amaranth.lib.data import StructLayout
 import pytest
 
 from transactron import *
-from transactron.testing import TestCaseWithSimulator, TestbenchContext, SimpleTestCircuit
-from transactron.testing.method_mock import MethodMock, def_method_mock
+from transactron.testing import TestCaseWithSimulator, TestbenchContext, SimpleTestCircuit, TestbenchIO
+from transactron.utils import UniformObject
+from transactron.testing.method_mock import MethodMock, def_method_mock, def_method_mocks
 from transactron.lib import *
 
 
@@ -108,3 +109,130 @@ class TestReverseMethodMock(TestCaseWithSimulator):
         self.accepted_val = 0
         with self.run_simulation(self.m) as sim:
             sim.add_testbench(self.active)
+
+
+class SimpleMethodMocksTestCircuit(Elaboratable):
+    method: Required[Methods]
+    wrapper: Provided[Methods]
+
+    def __init__(self, count: int, width: int):
+        self.method = Methods(count, i=StructLayout({"input": width}), o=StructLayout({"output": width}))
+        self.wrapper = Methods(count, i=StructLayout({"input": width}), o=StructLayout({"output": width}))
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        @def_methods(m, self.wrapper)
+        def _(k, input):
+            return {"output": self.method[k](m, input).output + k}
+
+        return m
+
+
+class TestMethodMocks(TestCaseWithSimulator):
+    def make_process(self, k: int):
+        async def process(sim: TestbenchContext):
+            for _ in range(20):
+                val = random.randrange(2**self.width)
+                ret = await self.dut.wrapper[k].call(sim, input=val)
+                assert ret.output == (val + 2 * k) % 2**self.width
+
+        return process
+
+    @def_method_mocks(lambda self: self.dut.method, enable=lambda self, k: random.randint(0, 1))
+    def method_mock(self, k, input):
+        return {"output": input + k}
+
+    def test_method_mocks(self):
+        random.seed(42)
+        self.count = 3
+        self.width = 10
+        self.dut = SimpleTestCircuit(SimpleMethodMocksTestCircuit(self.count, self.width))
+
+        with self.run_simulation(self.dut) as sim:
+            for k in range(self.count):
+                sim.add_testbench(self.make_process(k))
+
+
+class TestMethodMocksEnable(TestCaseWithSimulator):
+    def make_process(self, k: int):
+        async def process(sim: TestbenchContext):
+            for _ in range(20):
+                val = random.randrange(2**self.width)
+                ret = await self.dut.wrapper[k].call_try(sim, input=val)
+                if k % 2 == 0:
+                    assert ret is not None
+                    assert ret.output == (val + 2 * k) % 2**self.width
+                else:
+                    assert ret is None
+
+        return process
+
+    def test_method_mocks_enable(self):
+        random.seed(42)
+        self.count = 4
+        self.width = 10
+        self.dut = SimpleTestCircuit(SimpleMethodMocksTestCircuit(self.count, self.width))
+
+        @def_method_mocks(self.dut.method, enable=lambda k: k % 2 == 0)
+        def method_mock(k, input):
+            return {"output": input + k}
+
+        with self.run_simulation(self.dut) as sim:
+            for k in range(self.count):
+                sim.add_testbench(self.make_process(k))
+
+
+class NestedMethodMocksSub:
+    a: Provided[Method]
+    b: Provided[Method]
+
+    def __init__(self, width: int):
+        self.a = Method(i=StructLayout({"input": width}), o=StructLayout({"output": width}))
+        self.b = Method(i=StructLayout({"input": width}), o=StructLayout({"output": width}))
+
+
+class NestedMethodMocksTestCircuit(Elaboratable):
+    sub: Required[NestedMethodMocksSub]
+    wrapper: Provided[dict[str, Method]]
+
+    def __init__(self, width: int):
+        self.sub = NestedMethodMocksSub(width)
+        self.wrapper = {
+            name: Method(i=StructLayout({"input": width}), o=StructLayout({"output": width})) for name in ["a", "b"]
+        }
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        for name, method in vars(self.sub).items():
+
+            @def_method(m, self.wrapper[name])
+            def _(input):
+                return {"output": method(m, input).output}
+
+        return m
+
+
+class TestNestedObjectMethodMocks(TestCaseWithSimulator):
+    @def_method_mocks(lambda self: self.dut.sub)
+    def method_mock(self, key, input):
+        return {"output": input + {"a": 1, "b": 2}[key]}
+
+    def test_nested_object(self):
+        self.width = 10
+        self.dut = SimpleTestCircuit(NestedMethodMocksTestCircuit(self.width))
+
+        assert isinstance(self.dut.sub, UniformObject)
+        assert set(vars(self.dut.sub)) == {"a", "b"}
+        assert isinstance(self.dut.sub.a, TestbenchIO)
+        assert isinstance(self.dut.wrapper, dict)
+
+        async def process(sim: TestbenchContext):
+            for _ in range(10):
+                val = random.randrange(2**self.width)
+                assert (await self.dut.wrapper["a"].call(sim, input=val)).output == (val + 1) % 2**self.width
+                assert (await self.dut.wrapper["b"].call(sim, input=val)).output == (val + 2) % 2**self.width
+
+        with self.run_simulation(self.dut) as sim:
+            sim.add_testbench(process)

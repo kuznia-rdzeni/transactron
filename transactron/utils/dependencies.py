@@ -1,10 +1,10 @@
 from collections import defaultdict
 
 from abc import abstractmethod, ABC
-from typing import Any, Optional
+from typing import Any, ClassVar, final
 
 
-__all__ = ["DependencyManager", "DependencyKey", "DependencyContext", "SimpleKey", "ListKey"]
+__all__ = ["DependencyContext", "DependencyKey", "DependencyManager", "ListKey", "SimpleKey"]
 
 
 class DependencyKey[T, U](ABC):
@@ -91,7 +91,7 @@ class ListKey[T](DependencyKey[T, list[T]]):
 class DependencyManager:
     """Dependency manager.
 
-    Tracks dependencies across the core.
+    Tracks dependencies across the design.
     """
 
     def __init__(self):
@@ -105,7 +105,6 @@ class DependencyManager:
         Depending on the key type, a key can have a single dependency or
         multiple dependencies added to it.
         """
-
         if key in self.locked_dependencies:
             raise KeyError(f"Trying to add dependency to {key} that was already read and is locked")
 
@@ -126,7 +125,7 @@ class DependencyManager:
 
         return ret
 
-    def get_optional_dependency[U](self, key: DependencyKey[Any, U]) -> Optional[U]:
+    def get_optional_dependency[U](self, key: DependencyKey[Any, U]) -> U | None:
         """Gets the dependency for a key, if it exists.
 
         If the dependency is gettable, the return value is the same as in
@@ -149,10 +148,28 @@ class DependencyManager:
         return val
 
 
+@final
 class DependencyContext:
-    stack: list[DependencyManager] = []
+    """Context for dependency keys.
+
+    Holds `DependencyManager` instances. Use the `get` static method to
+    access the manager while inside the context.
+
+    The `DependencyContext` is automatically entered in
+    `TransactronContextElaboratable` and `TransactronContextComponent`
+    on elaboration, so it usually does not need to be entered
+    explicitly.
+    """
+
+    stack: ClassVar[list[DependencyManager]] = []
 
     def __init__(self, manager: DependencyManager):
+        """
+        Parameters
+        ----------
+        manager: DependencyManager
+            The dependency manager instance to use in the context.
+        """
         self.manager = manager
 
     def __enter__(self):
@@ -163,8 +180,8 @@ class DependencyContext:
         top = self.stack.pop()
         assert self.manager is top
 
-    @classmethod
-    def get(cls) -> DependencyManager:
-        if not cls.stack:
+    @staticmethod
+    def get() -> DependencyManager:
+        if not DependencyContext.stack:
             raise RuntimeError("DependencyContext stack is empty")
-        return cls.stack[-1]
+        return DependencyContext.stack[-1]

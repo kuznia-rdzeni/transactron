@@ -2,11 +2,12 @@ from amaranth.lib.data import StructLayout
 from amaranth import *
 from amaranth import tracer
 from amaranth_types import SrcLoc, ValueLike
-from typing import TYPE_CHECKING, Optional, Iterator
+from typing import TYPE_CHECKING, Optional
+from collections.abc import Iterator
 
-from transactron.utils.typing import ValueBundle
+from transactron.utils.typing import DebugBundle
 from transactron.utils.dependencies import DependencyContext
-from transactron.utils.transactron_helpers import get_caller_class_name, get_src_loc
+from transactron.utils.transactron_helpers import get_caller_class_name, SourceLocation
 from transactron.utils.logging import HardwareLogger
 from .keys import *
 from contextlib import contextmanager
@@ -24,7 +25,7 @@ __all__ = ["Transaction"]
 
 
 class Transaction(TransactionBase["Transaction | Method"]):
-    """Transaction.
+    r"""Transaction.
 
     A `Transaction` represents a task which needs to be regularly done.
     Execution of a `Transaction` always lasts a single clock cycle.
@@ -33,13 +34,13 @@ class Transaction(TransactionBase["Transaction | Method"]):
     can be run by the `TransactionManager`.
 
     A `Transaction` can, as part of its execution, call a number of
-    `Method`\\s. A `Transaction` can be run only if every `Method`
+    `Method`\s. A `Transaction` can be run only if every `Method`
     it calls is ready.
 
     A `Transaction` cannot execute concurrently with another, conflicting
-    `Transaction`. Conflicts between `Transaction`\\s are either explicit
+    `Transaction`. Conflicts between `Transaction`\s are either explicit
     or implicit. An explicit conflict is added using the `add_conflict`
-    method. Implicit conflicts arise between pairs of `Transaction`\\s
+    method. Implicit conflicts arise between pairs of `Transaction`\s
     which use the same `Method`.
 
     A module which defines a `Transaction` should use `body` to
@@ -62,7 +63,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
 
     _body_ptr: Optional["Body"] = None
 
-    def __init__(self, *, name: Optional[str] = None, src_loc: int | SrcLoc = 0):
+    def __init__(self, *, name: str | None = None, src_loc: int | SrcLoc = 0):
         """
         Parameters
         ----------
@@ -75,7 +76,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-        super().__init__(src_loc=get_src_loc(src_loc))
+        super().__init__(src_loc=SourceLocation.get(src_loc))
         self.owner, owner_name = get_caller_class_name(default="$transaction")
         self.name = name or tracer.get_var_name(depth=2, default=owner_name)
         DependencyContext.get().add_dependency(TransactionsKey(), self)
@@ -128,7 +129,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
         )
         self._set_impl(m, impl)
 
-        m.d.av_comb += impl.ready.eq(ready)
+        m.d.av_comb += impl.ready.eq(Value.cast(ready).bool())
         with impl.context(m):
             with m.AvoidedIf(impl.run):
                 yield self
@@ -146,10 +147,13 @@ class Transaction(TransactionBase["Transaction | Method"]):
         with self.body(m, ready=ready) as t:
             yield t
 
-        log.assertion(m, ~self.ready | self.run, f"Transaction '{self.name}' was not run", src_loc=self.src_loc)
+        ready_ctx = Signal()
+        m.d.comb += ready_ctx.eq(Value.cast(ready).bool())
+
+        log.assertion(m, ~ready_ctx | self.run, f"Transaction '{self.name}' was not run", src_loc=self.src_loc)
 
     def __repr__(self) -> str:
-        return "(transaction {})".format(self.name)
+        return f"(transaction {self.name})"
 
-    def debug_signals(self) -> ValueBundle:
+    def debug_signals(self) -> DebugBundle:
         return [self.ready, self.runnable, self.run]

@@ -1,14 +1,21 @@
+import random
+
 import pytest
 from amaranth import *
+from amaranth.lib import data
 
 from transactron import Method, TModule, def_method
 from transactron.core.transaction import Transaction
 from transactron.lib.pipeline import PipelineBuilder
+from transactron.lib.connectors import Connect, Pipe, Forwarder
 from transactron.testing import (
     SimpleTestCircuit,
     TestbenchContext,
     TestCaseWithSimulator,
 )
+from transactron.testing.testbenchio import CallTrigger
+from transactron.testing.functions import data_const_to_dict
+
 
 # ---------------------------------------------------------------------------
 # Simple pipeline: write → (+1) → read
@@ -457,7 +464,7 @@ class MiddleExitPipeline(Elaboratable):
 
 class TestMiddleExitPipeline(TestCaseWithSimulator):
     def test_pipeline(self):
-        """peek observes intermediate values and forwards them; read gets the final result.
+        """Peek observes intermediate values and forwards them; read gets the final result.
 
         peek is a mandatory synchronisation point: every element must be
         consumed by peek (which also writes it to the next stage) before read
@@ -612,6 +619,148 @@ class TestPipelineClear(TestCaseWithSimulator):
             for i in range(5, 10):
                 result = await m.read.call(sim)
                 assert result.data == i
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(tester)
+
+
+# ---------------------------------------------------------------------------
+# Transposition: rows in external methods, columns inside the pipeline
+# ---------------------------------------------------------------------------
+
+
+class TransposePipeline(Elaboratable):
+    """Groups of `width` elements are passed as rows, but the pipeline works on columns."""
+
+    def __init__(self, width: int):
+        self.width = width
+        in_row = data.StructLayout({"a": 8, "b": 8})
+        out_row = data.StructLayout({"a": 8, "sum": 10})
+        self.write = Method(i=[("data", data.ArrayLayout(in_row, width)), ("tag", 4)])
+        self.read = Method(o=[("data", data.ArrayLayout(out_row, width)), ("tag", 4)])
+
+    def elaborate(self, platform):
+        m = TModule()
+
+        m.submodules.pipeline = p = PipelineBuilder()
+        p.add_external(self.write, transpose=["data"])
+
+        @p.stage(m, o=[("sum", data.ArrayLayout(10, self.width))])
+        def _(a, b):
+            res = Signal(data.ArrayLayout(10, self.width))
+            prefix = 0
+            for i in range(self.width):
+                prefix = prefix + b[i]
+                m.d.av_comb += res[i].eq(a[i] + prefix)
+            return {"sum": res}
+
+        p.add_external(self.read, transpose=["data"])
+
+        return m
+
+
+class TestTransposePipeline(TestCaseWithSimulator):
+    def test_pipeline(self):
+        random.seed(42)
+        width = 3
+        m = SimpleTestCircuit(TransposePipeline(width))
+        inputs = [
+            ([{"a": random.randrange(256), "b": random.randrange(256)} for _ in range(width)], random.randrange(16))
+            for _ in range(20)
+        ]
+
+        async def writer(sim: TestbenchContext):
+            for group, tag in inputs:
+                await m.write.call(sim, data=group, tag=tag)
+                await self.random_wait_geom(sim, 0.5)
+
+        async def reader(sim: TestbenchContext):
+            for group, tag in inputs:
+                res = await m.read.call(sim)
+                expected = []
+                prefix = 0
+                for e in group:
+                    prefix += e["b"]
+                    expected.append({"a": e["a"], "sum": e["a"] + prefix})
+                assert [data_const_to_dict(res.data[i]) for i in range(width)] == expected
+                assert res.tag == tag
+                await self.random_wait_geom(sim, 0.5)
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(writer)
+            sim.add_testbench(reader)
+
+
+# ---------------------------------------------------------------------------
+# Custom connectors: connecting stages with other things than Pipe
+# ---------------------------------------------------------------------------
+
+
+class CustomConnectPipeline(Elaboratable):
+    def __init__(self, default_fwd, fwd1=None):
+        self.write = Method(i=[("data", unsigned(8))])
+        self.read = Method(o=[("data", unsigned(8))])
+        self.default_fwd = default_fwd
+        self.fwd1 = fwd1
+
+    def elaborate(self, platform):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+
+        m.submodules.pipeline = p = PipelineBuilder(default_connector=self.default_fwd)
+        p.add_external(self.write)
+
+        @p.stage(m, o=[("data", unsigned(8))])
+        def _(data):
+            return {"data": data + 1}
+
+        if self.fwd1 is not None:
+            p.connector(self.fwd1)
+        p.add_external(self.read)
+
+        return m
+
+
+class TestCustomConnector(TestCaseWithSimulator):
+    def test_connector_connect(self):
+        m = SimpleTestCircuit(CustomConnectPipeline(Connect))
+
+        async def tester(sim: TestbenchContext):
+            write_res, read_res = await CallTrigger(sim).call(m.write, data=42).call(m.read)
+            assert write_res is not None
+            assert read_res is not None
+            assert read_res.data == 43
+
+            assert (await m.write.call_try(sim, data=100)) is None
+            assert (await m.read.call_try(sim)) is None
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(tester)
+
+    def test_connector_pipe_connect(self):
+        m = SimpleTestCircuit(CustomConnectPipeline(Pipe, Connect))
+
+        async def tester(sim: TestbenchContext):
+            write_res, read_res = await CallTrigger(sim).call(m.write, data=42).call(m.read)
+            assert write_res is not None
+            assert read_res is None
+            res = await m.read.call_must(sim)
+            assert res.data == 43
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(tester)
+
+    def test_connector_pipe_forwarder(self):
+        m = SimpleTestCircuit(CustomConnectPipeline(Forwarder, Pipe))
+
+        async def tester(sim: TestbenchContext):
+            await m.write.call(sim, data=42)
+            assert (await m.read.call_try(sim)).data == 43
+
+            await m.write.call(sim, data=100)
+            await m.write.call(sim, data=200)
+            assert (await m.read.call_try(sim)).data == 101
+            assert (await m.read.call_try(sim)).data == 201
 
         with self.run_simulation(m) as sim:
             sim.add_testbench(tester)

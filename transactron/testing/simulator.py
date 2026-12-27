@@ -16,7 +16,7 @@ from transactron.core.context import TransactronContextElaboratable
 from transactron.utils import auto_debug_signals, HasDebugSignals
 
 
-__all__ = ["PysimSimulator", "tick", "random_wait", "random_wait_geom"]
+__all__ = ["PysimSimulator", "random_wait", "random_wait_geom", "tick"]
 
 
 class _TestModule(Elaboratable):
@@ -43,6 +43,8 @@ class _TestModule(Elaboratable):
 
 
 class PysimSimulator(Simulator):
+    """Simulator for Transactron designs."""
+
     def __init__(
         self,
         module: HasElaborate,
@@ -91,6 +93,12 @@ class PysimSimulator(Simulator):
             super().run()
 
     def add_mock(self, val: MethodMock):
+        """Adds a method mock to the simulation.
+
+        Method mocks allow to provide a method implementation using Python
+        code. To create a method mock, use `def_method_mock` or
+        `def_method_mocks`.
+        """
         self.add_process(val.output_process)
         if val.validate_arguments is not None:
             self.add_process(val.validate_arguments_process)
@@ -98,24 +106,18 @@ class PysimSimulator(Simulator):
 
 
 async def tick(ctx: SimulatorContext, cycle_cnt: int = 1):
-    """
-    Waits for the given number of cycles.
-    """
+    """Waits for the given number of cycles."""
     for _ in range(cycle_cnt):
         await ctx.tick()
 
 
 async def random_wait(ctx: SimulatorContext, max_cycle_cnt: int, *, min_cycle_cnt: int = 0):
-    """
-    Wait for a random amount of cycles in range [min_cycle_cnt, max_cycle_cnt]
-    """
+    """Wait for a random amount of cycles in range [min_cycle_cnt, max_cycle_cnt]"""
     await tick(ctx, random.randrange(min_cycle_cnt, max_cycle_cnt + 1))
 
 
 async def random_wait_geom(ctx: SimulatorContext, prob: float = 0.5, max_cycle_cnt: int = 2**16):
-    """
-    Wait till the first success, where there is `prob` probability for success in each cycle.
-    """
+    """Wait till the first success, where there is `prob` probability for success in each cycle."""
     assert prob > 0 and prob <= 1
     if prob == 1:
         cycle_cnt = 0

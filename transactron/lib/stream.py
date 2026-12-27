@@ -6,13 +6,13 @@ from amaranth.lib.wiring import In, Out
 from amaranth_types import HasElaborate, ShapeLike
 
 from ..core import *
-from ..utils import SrcLoc, get_src_loc
+from ..utils import SrcLoc, SourceLocation
 from ..utils.data_repr import data_layout
 
 __all__ = [
+    "StreamModuleWrapper",
     "StreamSink",
     "StreamSource",
-    "StreamModuleWrapper",
 ]
 
 
@@ -54,7 +54,7 @@ class StreamSink(wiring.Component):
 
         method_layout = data_layout(shape)
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.read = Method(o=method_layout, src_loc=src_loc)
         self.peek = Method(o=method_layout, src_loc=src_loc)
 
@@ -112,7 +112,7 @@ class StreamSource(wiring.Component):
 
         method_layout = data_layout(shape)
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.write = Method(i=method_layout, src_loc=src_loc)
 
     def elaborate(self, platform):
@@ -165,10 +165,9 @@ class StreamModuleWrapper(Elaboratable):
             How many stack frames deep the source location is taken from.
             Alternatively, the source location to use instead of the default.
         """
-
         self.module = module
 
-        src_loc = get_src_loc(src_loc)
+        src_loc = SourceLocation.get(src_loc)
         self.write = Method(i=data_layout(module.i.payload.shape()), src_loc=src_loc)
         self.read = Method(o=data_layout(module.o.payload.shape()), src_loc=src_loc)
 
