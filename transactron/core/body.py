@@ -9,7 +9,7 @@ from transactron.core.transaction_base import TransactionBase
 
 from amaranth import *
 from amaranth_types import ShapeLike, ValueLike
-from typing import TYPE_CHECKING, ClassVar, NewType, NotRequired, Optional, TypedDict, Unpack, final
+from typing import TYPE_CHECKING, ClassVar, NewType, NotRequired, Optional, TypedDict, final
 from collections.abc import Callable
 from transactron.utils.amaranth_ext.elaboratables import OneHotMux
 from transactron.utils.assign import AssignArg
@@ -49,8 +49,11 @@ class Body(TransactionBase["Body"]):
         i: StructLayout,
         o: StructLayout,
         src_loc: SourceLocation,
+        combiner: Callable[[Module, Sequence[MethodStruct], Value], AssignArg] | None = None,
+        nonexclusive: bool = False,
+        single_caller: bool = False,
+        validate_arguments: Callable[..., ValueLike] | None = None,
         def_src_loc: SourceLocation,
-        **kwargs: Unpack[BodyParams],
     ):
         super().__init__(src_loc=src_loc)
         self.def_src_loc = def_src_loc
@@ -65,16 +68,14 @@ class Body(TransactionBase["Body"]):
         self.data_in: MethodStruct = Signal(from_method_layout(i), name=self.owned_name + "_data_in")
         self.data_out: MethodStruct = Signal(from_method_layout(o), name=self.owned_name + "_data_out")
         self.combiner: Callable[[Module, Sequence[MethodStruct], Value], AssignArg] = (
-            kwargs["combiner"] if "combiner" in kwargs else Body._default_combiner(from_method_layout(i))
+            combiner if combiner is not None else Body._default_combiner(from_method_layout(i))
         )
-        self.nonexclusive = kwargs["nonexclusive"] if "nonexclusive" in kwargs else False
-        self.single_caller = kwargs["single_caller"] if "single_caller" in kwargs else False
-        self.validate_arguments: Callable[..., ValueLike] | None = (
-            kwargs["validate_arguments"] if "validate_arguments" in kwargs else None
-        )
+        self.nonexclusive = nonexclusive
+        self.single_caller = single_caller
+        self.validate_arguments = validate_arguments
         self.method_calls = defaultdict(list)
 
-        if self.nonexclusive and len(self.data_in.as_value()) != 0 and "combiner" not in kwargs:
+        if self.nonexclusive and len(self.data_in.as_value()) != 0 and combiner is None:
             raise ValueError(
                 f"Nonexclusive method '{name}' {src_loc} defined at {def_src_loc} with inputs requires a combiner"
             )
