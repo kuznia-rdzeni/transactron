@@ -23,6 +23,19 @@ __all__ = ["TestCaseWithSimulatorBase"]
 
 
 class TestCaseWithSimulatorBase:
+    """Test case base class for writing tests which use Transactron.
+
+    Intended to be used alone or with some Python test framework.
+    For `pytest`, use `TestCaseWithSimulator`.
+
+    Can be used to set up the simulator and testing environment, which
+    consists of:
+
+    - A `DependencyManager` instance,
+    - Hardware logging handler,
+    - Transactron profile generator,
+    - Signal trace configuration.
+    """
     dependency_manager: DependencyManager
 
     @contextmanager

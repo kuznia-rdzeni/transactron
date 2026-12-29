@@ -223,12 +223,21 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("AvoidedIf")
     def AvoidedIf(self, cond: ValueLike):  # noqa: N802
+        """Variant of `If` which does not guard the `av_comb` domain.
+
+        Used internally in transaction and method bodies.
+        """
         with self.main_module.If(cond):
             with self.path_builder.enter(EnterType.PUSH):
                 yield
 
     @_guardedcontextmanager("If")
     def If(self, cond: ValueLike):  # noqa: N802
+        """Guard statements under a Boolean condition.
+
+        Does not guard the `top_comb` domain. For additional branches,
+        use `Elif` and `Else`.
+        """
         with self.main_module.If(cond):
             with self.avoiding_module.If(cond):
                 with self.path_builder.enter(EnterType.PUSH):
@@ -236,6 +245,10 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("Elif")
     def Elif(self, cond):  # noqa: N802
+        """Additional branch for the `If` control block.
+
+        Do not use with `AvoidedIf`.
+        """
         with self.main_module.Elif(cond):
             with self.avoiding_module.Elif(cond):
                 with self.path_builder.enter(EnterType.ADD):
@@ -243,6 +256,10 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("Else")
     def Else(self):  # noqa: N802
+        """Default branch for the `If` control block.
+
+        Do not use with `AvoidedIf`.
+        """
         with self.main_module.Else():
             with self.avoiding_module.Else():
                 with self.path_builder.enter(EnterType.ADD):
@@ -250,6 +267,10 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("Switch")
     def Switch(self, test: ValueLike):  # noqa: N802
+        """Guard statements with a case comparison.
+
+        Does not guard the `top_comb` domain.
+        """
         with self.main_module.Switch(test):
             with self.avoiding_module.Switch(test):
                 with self.path_builder.enter(EnterType.PUSH):
@@ -257,6 +278,7 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("Case")
     def Case(self, *patterns: SwitchKey):  # noqa: N802
+        """Case for the `Switch` control block."""
         with self.main_module.Case(*patterns):
             with self.avoiding_module.Case(*patterns):
                 with self.path_builder.enter(EnterType.ENTRY):
@@ -264,6 +286,7 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("Default")
     def Default(self):  # noqa: N802
+        """Default case for the `Switch` control block."""
         with self.main_module.Default():
             with self.avoiding_module.Default():
                 with self.path_builder.enter(EnterType.ENTRY):
@@ -271,6 +294,10 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("FSM")
     def FSM(self, init: str | None = None, domain: str = "sync", name: str = "fsm"):  # noqa: N802
+        """Define a finite state machine.
+
+        Does not guard the `top_comb` domain.
+        """
         old_fsm = self.fsm
         with self.main_module.FSM(init, domain, name) as fsm:
             self.fsm = fsm
@@ -280,6 +307,7 @@ class TModule(ModuleLike, Elaboratable):
 
     @_guardedcontextmanager("State")
     def State(self, name: str):  # noqa: N802
+        """Define a state for a finite state machine."""
         assert self.fsm is not None
         with self.main_module.State(name):
             with self.avoiding_module.If(self.fsm.ongoing(name)):
@@ -288,6 +316,10 @@ class TModule(ModuleLike, Elaboratable):
 
     @property
     def next(self) -> NoReturn:
+        """Select next state for the finite state machine.
+
+        Assign inside a `State` to select the next state.
+        """
         raise NotImplementedError
 
     @next.setter
@@ -296,6 +328,11 @@ class TModule(ModuleLike, Elaboratable):
 
     @property
     def ctrl_path(self):
+        """Current control path.
+
+        Control paths can be used to determine which statements are mutually
+        exclusive, i.e. can't be active at the same time.
+        """
         return self.path_builder.build_ctrl_path()
 
     @property
