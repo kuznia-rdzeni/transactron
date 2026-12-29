@@ -334,7 +334,11 @@ class Method(TransactionBase["Transaction | Method"]):
 
         enable_sig = Signal(name=self.owned_name + "_enable")
         m.d.av_comb += enable_sig.eq(1)
-        m.d.top_comb += assign(arg_rec, arg, fields=AssignType.ALL)
+        try:
+            m.d.top_comb += assign(arg_rec, arg, fields=AssignType.ALL)
+        except Exception as e:
+            e.add_note(f"In call of method '{self.name}' {self.src_loc}")
+            raise
 
         caller = Body.get()
         caller.method_calls[self].append((m.ctrl_path, arg_rec, enable_sig))

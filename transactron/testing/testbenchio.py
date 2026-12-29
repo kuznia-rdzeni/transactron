@@ -298,7 +298,12 @@ class TestbenchIO(Elaboratable):
         if not data:
             data = kwdata
         self.enable(sim)
-        self.set_inputs(sim, data)
+        try:
+            self.set_inputs(sim, data)
+        except Exception as e:
+            method = self.adapter.iface
+            e.add_note(f"In call of method '{method.name}' {method.src_loc}")
+            raise
 
     def get_call_result(self, sim: TestbenchContext) -> MethodData | None:
         """Gets the result of a method call in the current clock cycle.
