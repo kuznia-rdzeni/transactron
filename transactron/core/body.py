@@ -72,8 +72,8 @@ class Body(TransactionBase["Body"]):
         self.validate_arguments = validate_arguments
         self.method_calls = defaultdict(list)
 
-        if self.nonexclusive:
-            assert len(self.data_in.as_value()) == 0 or combiner is not None
+        if self.nonexclusive and len(self.data_in.as_value()) != 0 and combiner is None:
+            raise ValueError(f"Nonexclusive method '{name}' {src_loc} with inputs requires a combiner")
 
     def is_conditional(self, ctrl_path: CtrlPath) -> bool:
         """Decides if a control path inside this body is guarded by a condition.

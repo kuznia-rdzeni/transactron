@@ -88,7 +88,8 @@ class MethodMock:
                     queue.append(value)
                 return {"ret": value + 42}
         """
-        assert MethodMock._current_mock is not None
+        if MethodMock._current_mock is None:
+            raise RuntimeError("MethodMock.effect called outside of a method mock")
         MethodMock._current_mock._effects.append(effect)
 
     @contextmanager
@@ -113,7 +114,12 @@ class MethodMock:
             self._effects = []
             with self._context():
                 ret = async_mock_def_helper(self, self.function, arg)
-            sim.set(self.adapter.data_in, ret)
+            try:
+                sim.set(self.adapter.data_in, ret)
+            except Exception as e:
+                method = self.adapter.iface
+                e.add_note(f"In return value of mock of method '{method.name}' {method.src_loc}")
+                raise
 
     async def validate_arguments_process(self, sim: SimulatorContext) -> None:
         assert self.validate_arguments is not None
