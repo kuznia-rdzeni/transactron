@@ -5,7 +5,7 @@ from typing import Any, Protocol
 
 from amaranth.sim._async import SimulatorContext
 
-from transactron.utils.transactron_helpers import mock_def_helper
+from transactron.utils.transactron_helpers import mock_def_helper, SourceLocation
 from transactron.utils.typing import NameIntDict
 from .functions import MethodData
 from .method_mock import MethodMock, _bind_mock_args
@@ -81,6 +81,7 @@ def def_request_response_mock(
         return {"data": self.memory[addr]}
     ```
     """
+    src_loc = SourceLocation.get(0)
 
     def decorator(func: Callable[..., NameIntDict | None]) -> Callable[[], list[MethodMock]]:
         @functools.wraps(func)
@@ -115,12 +116,14 @@ def def_request_response_mock(
                     request_fn,
                     enable=lambda: req_enable() and (max_pending is None or len(queue) < max_pending),
                     delay=delay,
+                    src_loc=src_loc,
                 ),
                 MethodMock(
                     tb.response.adapter,
                     response_fn,
                     enable=lambda: bool(queue) and resp_enable(),
                     delay=delay,
+                    src_loc=src_loc,
                 ),
             ]
 

@@ -92,7 +92,9 @@ class Transaction(TransactionBase["Transaction | Method"]):
 
     def _set_impl(self, m: TModule, value: Body):
         if self._body_ptr is not None:
-            raise RuntimeError(f"Transaction '{self.name}' {self.src_loc} already defined")
+            raise RuntimeError(
+                f"Transaction '{self.name}' {self.src_loc} already defined at {self._body_ptr.def_src_loc}"
+            )
         if value.data_in.shape().size != 0 or value.data_out.shape().size != 0:
             raise ValueError(f"Transaction body {value.name} {value.src_loc} has invalid interface")
         self._body_ptr = value
@@ -101,7 +103,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
         m.d.top_comb += self.run.eq(value.run)
 
     @contextmanager
-    def body(self, m: TModule, *, ready: ValueLike = C(1)) -> Iterator["Transaction"]:
+    def body(self, m: TModule, *, ready: ValueLike = C(1), src_loc: int | SrcLoc = 0) -> Iterator["Transaction"]:
         """Defines the `Transaction` body.
 
         This context manager allows to conveniently define the actions
@@ -119,13 +121,18 @@ class Transaction(TransactionBase["Transaction | Method"]):
             Indicates that the `Transaction` wants to be executed. By
             default it is `Const(1)`, so it wants to be executed in
             every clock cycle.
+        src_loc: int | SrcLoc
+            How many stack frames deep the source location of the definition is taken from.
+            Alternatively, the source location to use instead of the default.
         """
+        def_src_loc = SourceLocation.get(src_loc, extra_depth=1)
         impl = Body(
             name=self.name,
             owner=self.owner,
             i=StructLayout({}),
             o=StructLayout({}),
             src_loc=self.src_loc,
+            def_src_loc=def_src_loc,
         )
         self._set_impl(m, impl)
 
@@ -144,7 +151,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
     ) -> Iterator["Transaction"]:
         log = log or HardwareLogger("global")
 
-        with self.body(m, ready=ready) as t:
+        with self.body(m, ready=ready, src_loc=SourceLocation.get(1)) as t:
             yield t
 
         ready_ctx = Signal()

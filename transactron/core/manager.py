@@ -668,7 +668,7 @@ class TransactionManager(Elaboratable):
             try:
                 m.d.comb += assign(method.data_in, method.combiner(m, method_args[method], runs), fields=AssignType.ALL)
             except Exception as e:
-                e.add_note(f"In combiner of method '{method.name}' {method.src_loc}")
+                e.add_note(f"In combiner of method '{method.name}' {method.src_loc} defined at {method.def_src_loc}")
                 raise
 
         m.submodules._transactron_schedulers = ModuleConnector(*[self.cc_scheduler(cgr, cc, porder) for cc in ccs])

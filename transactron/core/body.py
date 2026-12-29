@@ -49,9 +49,12 @@ class Body(TransactionBase["Body"]):
         i: StructLayout,
         o: StructLayout,
         src_loc: SourceLocation,
+        def_src_loc: SourceLocation,
         **kwargs: Unpack[BodyParams],
     ):
         super().__init__(src_loc=src_loc)
+        self.def_src_loc = def_src_loc
+        """Location of the body definition. `src_loc` is the location of the declaration."""
 
         self.def_order = next(Body.def_counter)
         self.name = name
@@ -72,7 +75,9 @@ class Body(TransactionBase["Body"]):
         self.method_calls = defaultdict(list)
 
         if self.nonexclusive and len(self.data_in.as_value()) != 0 and "combiner" not in kwargs:
-            raise ValueError(f"Nonexclusive method '{name}' {src_loc} with inputs requires a combiner")
+            raise ValueError(
+                f"Nonexclusive method '{name}' {src_loc} defined at {def_src_loc} with inputs requires a combiner"
+            )
 
     def is_conditional(self, ctrl_path: CtrlPath) -> bool:
         """Decides if a control path inside this body is guarded by a condition.

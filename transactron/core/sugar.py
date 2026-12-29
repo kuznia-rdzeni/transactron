@@ -15,7 +15,9 @@ __all__ = ["def_method", "def_methods"]
 P = ParamSpec("P")
 
 
-def def_method(m: TModule, method: Method, ready: ValueLike = C(1), **kwargs: Unpack[BodyParams]):
+def def_method(
+    m: TModule, method: Method, ready: ValueLike = C(1), *, src_loc: int | SrcLoc = 0, **kwargs: Unpack[BodyParams]
+):
     """Define a method.
 
     This decorator allows to define transactional methods in an
@@ -40,6 +42,9 @@ def def_method(m: TModule, method: Method, ready: ValueLike = C(1), **kwargs: Un
         Signal to indicate if the method is ready to be run. By
         default it is `Const(1)`, so the method is always ready.
         Assigned combinationally to the `ready` attribute.
+    src_loc: int | SrcLoc
+        How many stack frames deep the source location of the definition is taken from.
+        Alternatively, the source location to use instead of the default.
     **kwargs: BodyParams
         For details, see `Method.body`.
 
@@ -72,19 +77,20 @@ def def_method(m: TModule, method: Method, ready: ValueLike = C(1), **kwargs: Un
         def _(arg):
             return {"res": arg.arg1 + arg.arg2}
     """
+    src_loc = SourceLocation.get(src_loc)
 
     def decorator(func: Callable[..., AssignArg | None]):
         out = Signal(method.layout_out)
         ret_out = None
 
-        with method.body(m, ready=ready, out=out, **kwargs) as arg:
+        with method.body(m, ready=ready, out=out, src_loc=src_loc, **kwargs) as arg:
             ret_out = method_def_helper(method, func, arg)
 
         if ret_out is not None:
             try:
                 m.d.top_comb += assign(out, ret_out, fields=AssignType.ALL)
             except Exception as e:
-                e.add_note(f"In return value of method '{method.name}' {method.src_loc}")
+                e.add_note(f"In return value of method '{method.name}' {method.src_loc} defined at {src_loc}")
                 raise
 
     return decorator
@@ -94,6 +100,8 @@ def def_methods(
     m: TModule,
     methods: Sequence[Method],
     ready: Callable[[int], ValueLike] = lambda _: C(1),
+    *,
+    src_loc: int | SrcLoc = 0,
     **kwargs: Unpack[BodyParams],
 ):
     """Decorator for defining similar methods
@@ -125,6 +133,9 @@ def def_methods(
         A `Callable` that takes the index in the form of an `int` of the currently defined method
         and produces a `Value` describing whether the method is ready to be run.
         When omitted, each defined method is always ready. Assigned combinationally to the `ready` attribute.
+    src_loc: int | SrcLoc
+        How many stack frames deep the source location of the definition is taken from.
+        Alternatively, the source location to use instead of the default.
     **kwargs: BodyParams
         For details, see `Method.body`.
 
@@ -161,10 +172,11 @@ def def_methods(
         def _(_):
             return fifo.read(m)
     """
+    src_loc = SourceLocation.get(src_loc)
 
     def decorator(func: Callable[Concatenate[int, P], ReturnDict | None]):
         for i in range(len(methods)):
             partial_f = partial(func, i)
-            def_method(m, methods[i], ready(i), **kwargs)(partial_f)
+            def_method(m, methods[i], ready(i), src_loc=src_loc, **kwargs)(partial_f)
 
     return decorator

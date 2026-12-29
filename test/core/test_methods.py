@@ -16,6 +16,8 @@ from transactron.lib import *
 from transactron.utils.amaranth_ext.functions import popcount
 from transactron.utils.assign import AssignArg
 
+from test.src_loc import find_src_loc_re
+
 
 class TestDefMethod(TestCaseWithSimulator):
     class CircuitTestModule(Elaboratable):
@@ -396,7 +398,47 @@ class TestInvalidMethods(TestCaseWithSimulator):
                 with meth.body(m):
                     pass
 
-        self.assert_re("already defined", Redefine())
+        first_loc = find_src_loc_re(TestInvalidMethods.test_redefine, "with meth.body(m):")
+        self.assert_re(f"already defined at {first_loc}", Redefine())
+
+    def test_redefine_provided(self):
+        class Redefine(Elaboratable):
+            def elaborate(self, platform):
+                m = TModule()
+                m._MustUse__silence = True  # type: ignore
+
+                meth = Method()
+                other = Method()
+                meth.provide(other)
+
+                with meth.body(m):
+                    pass
+
+        provider_loc = find_src_loc_re(TestInvalidMethods.test_redefine_provided, "other = Method()")
+        self.assert_re(f"already provided by 'other' {provider_loc}", Redefine())
+
+    def test_redefine_transaction(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        trans = Transaction()
+        with trans.body(m):
+            pass
+        decl_loc = find_src_loc_re(TestInvalidMethods.test_redefine_transaction, "trans = Transaction()")
+        first_loc = find_src_loc_re(TestInvalidMethods.test_redefine_transaction, "with trans.body(m):")
+        with pytest.raises(RuntimeError, match=f"Transaction 'trans' {decl_loc} already defined at {first_loc}"):
+            with trans.body(m):
+                pass
+
+    def test_redefine_always_transaction(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        trans = Transaction()
+        with trans.always_body(m):
+            pass
+        first_loc = find_src_loc_re(TestInvalidMethods.test_redefine_always_transaction, "with trans.always_body(m):")
+        with pytest.raises(RuntimeError, match=f"already defined at {first_loc}"):
+            with trans.body(m):
+                pass
 
     def test_undefined_in_trans(self):
         class Undefined(Elaboratable):
@@ -420,10 +462,24 @@ class TestInvalidMethods(TestCaseWithSimulator):
         m = TModule()
         m._MustUse__silence = True  # type: ignore
         meth = Method(o=[("foo", 3)])
-        with pytest.raises(KeyError, match=r"return value of method 'meth' .*test_methods\.py:\d+"):
+        decl_loc = find_src_loc_re(TestInvalidMethods.test_return_invalid_value, "meth = Method(")
+        def_loc = find_src_loc_re(TestInvalidMethods.test_return_invalid_value, "@def_method(")
+        with pytest.raises(KeyError, match=f"return value of method 'meth' {decl_loc} defined at {def_loc}"):
 
             @def_method(m, meth)
             def _():
+                return {"bar": Signal(3)}
+
+    def test_def_methods_return_invalid_value(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meths = Methods(2, o=[("foo", 3)])
+        decl_loc = find_src_loc_re(TestInvalidMethods.test_def_methods_return_invalid_value, "meths = Methods(")
+        def_loc = find_src_loc_re(TestInvalidMethods.test_def_methods_return_invalid_value, "@def_methods(")
+        with pytest.raises(KeyError, match=f"return value of method 'meths0' {decl_loc} defined at {def_loc}"):
+
+            @def_methods(m, meths)
+            def _(_):
                 return {"bar": Signal(3)}
 
     def test_combiner_invalid_value(self):
@@ -441,13 +497,17 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
                 return m
 
-        self.assert_raises(KeyError, r"combiner of method 'meth' .*test_methods\.py:\d+", InvalidCombiner())
+        decl_loc = find_src_loc_re(TestInvalidMethods.test_combiner_invalid_value, "meth = Method(")
+        def_loc = find_src_loc_re(TestInvalidMethods.test_combiner_invalid_value, "@def_method(")
+        self.assert_raises(KeyError, f"combiner of method 'meth' {decl_loc} defined at {def_loc}", InvalidCombiner())
 
     def test_nonexclusive_without_combiner(self):
         m = TModule()
         m._MustUse__silence = True  # type: ignore
         meth = Method(i=[("foo", 3)])
-        with pytest.raises(ValueError, match=r"'meth' .*test_methods\.py:\d+ .*requires a combiner"):
+        decl_loc = find_src_loc_re(TestInvalidMethods.test_nonexclusive_without_combiner, "meth = Method(")
+        def_loc = find_src_loc_re(TestInvalidMethods.test_nonexclusive_without_combiner, "with meth.body(")
+        with pytest.raises(ValueError, match=f"'meth' {decl_loc} defined at {def_loc} with inputs requires a combiner"):
             with meth.body(m, nonexclusive=True):
                 pass
 

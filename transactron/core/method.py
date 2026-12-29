@@ -155,8 +155,13 @@ class Method(TransactionBase["Transaction | Method"]):
         raise RuntimeError(f"Method '{self.name}' {self.src_loc} not defined")
 
     def _set_impl(self, value: "Body | Method"):
-        if self._body_ptr is not None:
-            raise RuntimeError(f"Method '{self.name}' {self.src_loc} already defined")
+        if isinstance(self._body_ptr, Body):
+            raise RuntimeError(f"Method '{self.name}' {self.src_loc} already defined at {self._body_ptr.def_src_loc}")
+        if isinstance(self._body_ptr, Method):
+            provider = self._body_ptr
+            raise RuntimeError(
+                f"Method '{self.name}' {self.src_loc} already provided by '{provider.name}' {provider.src_loc}"
+            )
         if value.data_in.shape() != self.layout_in or value.data_out.shape() != self.layout_out:
             raise ValueError(
                 textwrap.dedent(
@@ -187,7 +192,13 @@ class Method(TransactionBase["Transaction | Method"]):
 
     @contextmanager
     def body(
-        self, m: TModule, *, ready: ValueLike = C(1), out: ValueLike = C(0, 0), **kwargs: Unpack[BodyParams]
+        self,
+        m: TModule,
+        *,
+        ready: ValueLike = C(1),
+        out: ValueLike = C(0, 0),
+        src_loc: int | SrcLoc = 0,
+        **kwargs: Unpack[BodyParams],
     ) -> Iterator[MethodStruct]:
         """Define method body
 
@@ -232,6 +243,9 @@ class Method(TransactionBase["Transaction | Method"]):
             If true, this method is intended to be called from a single
             transaction. An error will be thrown if called from multiple
             transactions.
+        src_loc: int | SrcLoc
+            How many stack frames deep the source location of the definition is taken from.
+            Alternatively, the source location to use instead of the default.
 
         Returns
         -------
@@ -250,8 +264,16 @@ class Method(TransactionBase["Transaction | Method"]):
             with my_sum_method.body(m, out = sum) as data_in:
                 m.d.comb += sum.eq(data_in.arg1 + data_in.arg2)
         """
+        # The generator is run from `contextlib`, one frame below the caller.
+        def_src_loc = SourceLocation.get(src_loc, extra_depth=1)
         body = Body(
-            name=self.name, owner=self.owner, i=self.layout_in, o=self.layout_out, src_loc=self.src_loc, **kwargs
+            name=self.name,
+            owner=self.owner,
+            i=self.layout_in,
+            o=self.layout_out,
+            src_loc=self.src_loc,
+            def_src_loc=def_src_loc,
+            **kwargs,
         )
         self._set_impl(body)
 
