@@ -245,7 +245,7 @@ class TestMethodMockEffect(TestCaseWithSimulator):
             self.called.append(val)
             await self.dut.wrapper.call(sim, input=val)
 
-    @def_method_mock(lambda self: self.dut.method, enable=lambda _: random.randint(0, 1))
+    @def_method_mock(lambda self: self.dut.method, enable=lambda _: bool(random.randint(0, 1)))
     def method_mock(self, input):
         @MethodMock.effect
         def _():
@@ -275,7 +275,7 @@ class TestMethodMockEffect(TestCaseWithSimulator):
 
 
 class TestMethodMockErrors(TestCaseWithSimulator):
-    def run_circuit(self, ret, call):
+    def run_circuit(self, ret: dict[str, int], call: dict[str, int]):
         self.dut = SimpleTestCircuit(SimpleMethodMockTestCircuit(4))
 
         @def_method_mock(lambda: self.dut.method)

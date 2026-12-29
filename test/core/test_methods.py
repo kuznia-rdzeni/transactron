@@ -1,5 +1,6 @@
 from collections.abc import Callable, Sequence
 import pytest
+from amaranth_types import HasElaborate
 import random
 from amaranth import *
 from amaranth.sim import *
@@ -176,7 +177,7 @@ class AdapterCircuit(Elaboratable):
 
 
 class TestInvalidMethods(TestCaseWithSimulator):
-    def assert_raises(self, exc: type[Exception], msg, m):
+    def assert_raises(self, exc: type[Exception], msg: str, m: HasElaborate):
         with pytest.raises(exc, match=msg):
             Fragment.get(TransactronContextElaboratable(m, DependencyContext.get()), platform=None)
 
