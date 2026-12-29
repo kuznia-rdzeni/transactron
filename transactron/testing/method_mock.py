@@ -191,6 +191,8 @@ def _bind_mock_args(
 
 def def_method_mock(
     tb_getter: TestbenchIO | Callable[[], TestbenchIO] | Callable[[Any], TestbenchIO],
+    *,
+    src_loc: int | SrcLoc = 0,
     **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], MethodMock]]:
     """Define a method mock.
@@ -229,6 +231,9 @@ def def_method_mock(
     delay : float
         Simulation time delay for method mock calling. Used for synchronization
         between different mocks and testbench processes.
+    src_loc: int | SrcLoc
+        How many stack frames deep the source location of the definition is taken from.
+        Alternatively, the source location to use instead of the default.
 
     Example
     -------
@@ -244,7 +249,7 @@ def def_method_mock(
         return {"data": data + k}
     ```
     """
-    src_loc = SourceLocation.get(0)
+    src_loc = SourceLocation.get(src_loc)
 
     def decorator(func: Callable[..., NameIntDict | None]) -> Callable[[], MethodMock]:
         @functools.wraps(func)
@@ -263,6 +268,8 @@ def def_method_mocks(
     tb_getter: TestbenchIO
     | Callable[[], NestedCollection[TestbenchIO]]
     | Callable[[Any], NestedCollection[TestbenchIO]],
+    *,
+    src_loc: int | SrcLoc = 0,
     **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], list[MethodMock]]]:
     """Define multiple, similar method mocks.
@@ -288,7 +295,7 @@ def def_method_mocks(
         return {"data": data + k}
     ```
     """
-    src_loc = SourceLocation.get(0)
+    src_loc = SourceLocation.get(src_loc)
 
     def decorator(func: Callable[..., NameIntDict | None]) -> Callable[[], list[MethodMock]]:
         @functools.wraps(func)

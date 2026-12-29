@@ -148,10 +148,11 @@ class Transaction(TransactionBase["Transaction | Method"]):
         log: HardwareLogger | None = None,
         *,
         ready: ValueLike = C(1),
+        src_loc: int | SrcLoc = 0,
     ) -> Iterator["Transaction"]:
         log = log or HardwareLogger("global")
 
-        with self.body(m, ready=ready, src_loc=SourceLocation.get(1)) as t:
+        with self.body(m, ready=ready, src_loc=SourceLocation.get(src_loc, extra_depth=1)) as t:
             yield t
 
         ready_ctx = Signal()
