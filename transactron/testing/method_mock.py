@@ -1,7 +1,7 @@
 from contextlib import contextmanager
 import functools
-from typing import Any, Optional, Unpack
-from collections.abc import Callable
+from typing import Any, NotRequired, Optional, Unpack
+from collections.abc import Callable, Mapping
 
 from amaranth.sim._async import SimulatorContext
 from transactron.core.body import AdapterBodyParams
@@ -12,6 +12,12 @@ from transactron.utils.typing import NameIntDict
 
 
 __all__ = ["MethodMock", "def_method_mock", "def_method_mocks"]
+
+
+class MethodMockParams(AdapterBodyParams):
+    validate_arguments: NotRequired[Callable[..., bool]]
+    enable: NotRequired[Callable[..., bool]]
+    delay: NotRequired[float]
 
 
 class MethodMock:
@@ -82,7 +88,8 @@ class MethodMock:
                     queue.append(value)
                 return {"ret": value + 42}
         """
-        assert MethodMock._current_mock is not None
+        if MethodMock._current_mock is None:
+            raise RuntimeError("MethodMock.effect called outside of a method mock")
         MethodMock._current_mock._effects.append(effect)
 
     @contextmanager
@@ -107,7 +114,12 @@ class MethodMock:
             self._effects = []
             with self._context():
                 ret = async_mock_def_helper(self, self.function, arg)
-            sim.set(self.adapter.data_in, ret)
+            try:
+                sim.set(self.adapter.data_in, ret)
+            except Exception as e:
+                method = self.adapter.iface
+                e.add_note(f"In return value of mock of method '{method.name}' {method.src_loc}")
+                raise
 
     async def validate_arguments_process(self, sim: SimulatorContext) -> None:
         assert self.validate_arguments is not None
@@ -148,8 +160,8 @@ class MethodMock:
 
 
 def _bind_mock_args(
-    func_self: Any, tb_getter: Any, func: Callable[..., Any], kwargs: dict[str, Any]
-) -> tuple[Any, Callable[..., Any], dict[str, Any]]:
+    func_self: Any, tb_getter: Any, func: Callable[..., Any], kwargs: Mapping[str, Any]
+) -> tuple[Any, Callable[..., Any], Mapping[str, Any]]:
     """Get the mocked testbenches and the arguments for a mock decorator.
 
     When a mock is defined as a method, `func_self` is the object the method
@@ -168,7 +180,8 @@ def _bind_mock_args(
 
 
 def def_method_mock(
-    tb_getter: TestbenchIO | Callable[[], TestbenchIO] | Callable[[Any], TestbenchIO], **kwargs
+    tb_getter: TestbenchIO | Callable[[], TestbenchIO] | Callable[[Any], TestbenchIO],
+    **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], MethodMock]]:
     """Define a method mock.
 
@@ -239,7 +252,7 @@ def def_method_mocks(
     tb_getter: TestbenchIO
     | Callable[[], NestedCollection[TestbenchIO]]
     | Callable[[Any], NestedCollection[TestbenchIO]],
-    **kwargs,
+    **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], list[MethodMock]]]:
     """Define multiple, similar method mocks.
 

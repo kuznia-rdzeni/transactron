@@ -81,7 +81,11 @@ def def_method(m: TModule, method: Method, ready: ValueLike = C(1), **kwargs: Un
             ret_out = method_def_helper(method, func, arg)
 
         if ret_out is not None:
-            m.d.top_comb += assign(out, ret_out, fields=AssignType.ALL)
+            try:
+                m.d.top_comb += assign(out, ret_out, fields=AssignType.ALL)
+            except Exception as e:
+                e.add_note(f"In return value of method '{method.name}' {method.src_loc}")
+                raise
 
     return decorator
 

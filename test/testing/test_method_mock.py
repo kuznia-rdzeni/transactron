@@ -52,7 +52,7 @@ class TestMethodMock(TestCaseWithSimulator):
             ret = await self.dut.wrapper.call(sim, input=val)
             assert ret.output == (val + 2) % 2**self.width
 
-    @def_method_mock(lambda self: self.dut.method, enable=lambda _: random.randint(0, 1))
+    @def_method_mock(lambda self: self.dut.method, enable=lambda _: bool(random.randint(0, 1)))
     def method_mock(self, input):
         return {"output": input + 1}
 
@@ -92,7 +92,7 @@ class TestReverseMethodMock(TestCaseWithSimulator):
         for _ in range(10):
             await sim.tick()
 
-    @def_method_mock(lambda self: self.m.method, enable=lambda _: random.randint(0, 1))
+    @def_method_mock(lambda self: self.m.method, enable=lambda _: bool(random.randint(0, 1)))
     def method_mock(self, output: int):
         input = random.randrange(0, 2**self.width)
 
@@ -139,7 +139,7 @@ class TestMethodMocks(TestCaseWithSimulator):
 
         return process
 
-    @def_method_mocks(lambda self: self.dut.method, enable=lambda self, k: random.randint(0, 1))
+    @def_method_mocks(lambda self: self.dut.method, enable=lambda self, k: bool(random.randint(0, 1)))
     def method_mock(self, k, input):
         return {"output": input + k}
 
@@ -236,3 +236,63 @@ class TestNestedObjectMethodMocks(TestCaseWithSimulator):
 
         with self.run_simulation(self.dut) as sim:
             sim.add_testbench(process)
+
+
+class TestMethodMockEffect(TestCaseWithSimulator):
+    async def process(self, sim: TestbenchContext):
+        for _ in range(20):
+            val = random.randrange(2**self.width)
+            self.called.append(val)
+            await self.dut.wrapper.call(sim, input=val)
+
+    @def_method_mock(lambda self: self.dut.method, enable=lambda _: bool(random.randint(0, 1)))
+    def method_mock(self, input):
+        @MethodMock.effect
+        def _():
+            self.effects.append(("first", input))
+
+        @MethodMock.effect
+        def _():
+            self.effects.append(("second", input))
+
+        return {"output": input}
+
+    def test_effect(self):
+        random.seed(42)
+        self.width = 4
+        self.called = []
+        self.effects = []
+        self.dut = SimpleTestCircuit(SimpleMethodMockTestCircuit(self.width))
+
+        with self.run_simulation(self.dut) as sim:
+            sim.add_testbench(self.process)
+
+        assert self.effects == [(name, val) for val in self.called for name in ["first", "second"]]
+
+    def test_effect_outside_mock(self):
+        with pytest.raises(RuntimeError, match="outside of a method mock"):
+            MethodMock.effect(lambda: None)
+
+
+class TestMethodMockErrors(TestCaseWithSimulator):
+    def run_circuit(self, ret: dict[str, int], call: dict[str, int]):
+        self.dut = SimpleTestCircuit(SimpleMethodMockTestCircuit(4))
+
+        @def_method_mock(lambda: self.dut.method)
+        def mock(input):
+            return ret
+
+        async def process(sim: TestbenchContext):
+            await self.dut.wrapper.call(sim, call)
+
+        with self.run_simulation(self.dut) as sim:
+            sim.add_mock(mock())
+            sim.add_testbench(process)
+
+    def test_invalid_return(self):
+        with pytest.raises(ValueError, match=r"return value of mock of method 'method' .*test_method_mock\.py:\d+"):
+            self.run_circuit({"bar": 1}, {"input": 1})
+
+    def test_invalid_call(self):
+        with pytest.raises(ValueError, match=r"call of method 'wrapper' .*test_method_mock\.py:\d+"):
+            self.run_circuit({"output": 1}, {"bar": 1})

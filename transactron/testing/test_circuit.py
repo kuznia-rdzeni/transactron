@@ -53,7 +53,7 @@ def transform_methods_to_testbenchios(
             mc_dict[name] = mod
         return ntb_dict, ModuleConnector(**mc_dict)
     else:
-        tb = TestbenchIO(mdir_adapter_type(mdir).create(iface))
+        tb = TestbenchIO(mdir_adapter_type(mdir).create(iface, src_loc=iface.src_loc))
         return tb, tb
 
 

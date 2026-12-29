@@ -1,5 +1,6 @@
 from collections.abc import Callable, Sequence
 import pytest
+from amaranth_types import HasElaborate
 import random
 from amaranth import *
 from amaranth.sim import *
@@ -176,9 +177,12 @@ class AdapterCircuit(Elaboratable):
 
 
 class TestInvalidMethods(TestCaseWithSimulator):
-    def assert_re(self, msg, m):
-        with pytest.raises(RuntimeError, match=msg):
+    def assert_raises(self, exc: type[Exception], msg: str, m: HasElaborate):
+        with pytest.raises(exc, match=msg):
             Fragment.get(TransactronContextElaboratable(m, DependencyContext.get()), platform=None)
+
+    def assert_re(self, msg, m):
+        self.assert_raises(RuntimeError, msg, m)
 
     def test_twice(self):
         class Twice(Elaboratable):
@@ -403,6 +407,49 @@ class TestInvalidMethods(TestCaseWithSimulator):
                 return TModule()
 
         self.assert_re("not defined", SimpleTestCircuit(Undefined()))
+
+    def test_call_invalid_argument(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meth = Method(i=[("foo", 3)])
+        with pytest.raises(KeyError, match=r"call of method 'meth' .*test_methods\.py:\d+"):
+            with Transaction().body(m):
+                meth(m, bar=Signal(3))
+
+    def test_return_invalid_value(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meth = Method(o=[("foo", 3)])
+        with pytest.raises(KeyError, match=r"return value of method 'meth' .*test_methods\.py:\d+"):
+
+            @def_method(m, meth)
+            def _():
+                return {"bar": Signal(3)}
+
+    def test_combiner_invalid_value(self):
+        class InvalidCombiner(Elaboratable):
+            def elaborate(self, platform):
+                m = TModule()
+                meth = Method(i=[("foo", 3)])
+
+                @def_method(m, meth, nonexclusive=True, combiner=lambda m, args, runs: {"bar": 0})
+                def _(foo):
+                    pass
+
+                with Transaction().body(m):
+                    meth(m, foo=1)
+
+                return m
+
+        self.assert_raises(KeyError, r"combiner of method 'meth' .*test_methods\.py:\d+", InvalidCombiner())
+
+    def test_nonexclusive_without_combiner(self):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+        meth = Method(i=[("foo", 3)])
+        with pytest.raises(ValueError, match=r"'meth' .*test_methods\.py:\d+ .*requires a combiner"):
+            with meth.body(m, nonexclusive=True):
+                pass
 
 
 WIDTH = 8
