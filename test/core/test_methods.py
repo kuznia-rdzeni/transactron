@@ -411,7 +411,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
         m = TModule()
         m._MustUse__silence = True  # type: ignore
         meth = Method(i=[("foo", 3)])
-        with pytest.raises(KeyError, match="call of method 'meth'"):
+        with pytest.raises(KeyError, match=r"call of method 'meth' .*test_methods\.py:\d+"):
             with Transaction().body(m):
                 meth(m, bar=Signal(3))
 
@@ -419,7 +419,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
         m = TModule()
         m._MustUse__silence = True  # type: ignore
         meth = Method(o=[("foo", 3)])
-        with pytest.raises(KeyError, match="return value of method 'meth'"):
+        with pytest.raises(KeyError, match=r"return value of method 'meth' .*test_methods\.py:\d+"):
 
             @def_method(m, meth)
             def _():
@@ -440,13 +440,13 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
                 return m
 
-        self.assert_raises(KeyError, "combiner of method 'meth'", InvalidCombiner())
+        self.assert_raises(KeyError, r"combiner of method 'meth' .*test_methods\.py:\d+", InvalidCombiner())
 
     def test_nonexclusive_without_combiner(self):
         m = TModule()
         m._MustUse__silence = True  # type: ignore
         meth = Method(i=[("foo", 3)])
-        with pytest.raises(ValueError, match=r"'meth'.*requires a combiner"):
+        with pytest.raises(ValueError, match=r"'meth' .*test_methods\.py:\d+ .*requires a combiner"):
             with meth.body(m, nonexclusive=True):
                 pass
 
