@@ -203,7 +203,7 @@ class TestCaseWithSimulatorBase:
 
         Initializes and runs a `PysimSimulator` with implicit processes
         (which handle logging and profiling) and method mocks added.
-        Use ``with ... as` syntax to add test processes.
+        Use ``with ... as`` syntax to add test processes.
 
         For parameter documentation, see `PysimSimulator`.
 
@@ -212,7 +212,7 @@ class TestCaseWithSimulatorBase:
         .. highlight:: python
         .. code-block:: python
 
-            with self.run_simulation(dut):
+            with self.run_simulation(dut) as sim:
                 sim.add_testbench(testbench)
                 sim.add_process(process)
         """
