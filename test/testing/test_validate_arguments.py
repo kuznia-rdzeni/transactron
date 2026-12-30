@@ -59,3 +59,18 @@ class TestValidateArguments(TestCaseWithSimulator):
             sim.add_testbench(self.changer)
             sim.add_testbench(self.control_caller(self.m.caller1, self.m.method))
             sim.add_testbench(self.control_caller(self.m.caller2, self.m.method))
+
+
+class TestValidateArgumentsMultibit(TestCaseWithSimulator):
+    @def_method_mock(tb_getter=lambda self: self.m.method, validate_arguments=lambda _, data: 2)  # type: ignore
+    def method_mock(self, data: int):
+        return {"data": data}
+
+    def test_validate_arguments_multibit(self):
+        self.m = ValidateArgumentsTestCircuit()
+
+        async def process(sim: TestbenchContext):
+            assert (await self.m.caller1.call_try(sim, data=0)) is not None
+
+        with self.run_simulation(self.m) as sim:
+            sim.add_testbench(process)

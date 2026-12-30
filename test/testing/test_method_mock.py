@@ -296,3 +296,18 @@ class TestMethodMockErrors(TestCaseWithSimulator):
     def test_invalid_call(self):
         with pytest.raises(ValueError, match=r"call of method 'wrapper' .*test_method_mock\.py:\d+"):
             self.run_circuit({"output": 1}, {"bar": 1})
+
+
+class TestMethodMockEnableMultibit(TestCaseWithSimulator):
+    @def_method_mock(lambda self: self.dut.method, enable=lambda _: 2)  # type: ignore
+    def method_mock(self, input):
+        return {"output": input}
+
+    def test_method_mock_enable_multibit(self):
+        self.dut = SimpleTestCircuit(SimpleMethodMockTestCircuit(2))
+
+        async def process(sim: TestbenchContext):
+            assert (await self.dut.wrapper.call_try(sim, input=0)) is not None
+
+        with self.run_simulation(self.dut) as sim:
+            sim.add_testbench(process)

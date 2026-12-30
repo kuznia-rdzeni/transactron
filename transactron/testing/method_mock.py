@@ -135,10 +135,10 @@ class MethodMock:
             if self._freeze:
                 continue
             for arg, r in zip(args, (r for _, r in self.adapter.validators)):
-                sim.set(r, async_mock_def_helper(self, self.validate_arguments, arg))
+                sim.set(r, bool(async_mock_def_helper(self, self.validate_arguments, arg)))
 
     async def effect_process(self, sim: SimulatorContext) -> None:
-        sim.set(self.adapter.en, self.enable())
+        sim.set(self.adapter.en, bool(self.enable()))
         async for *_, done in sim.tick().sample(self.adapter.done):
             # Disabling the method on each cycle forces an edge when it is reenabled again.
             # The method body won't be executed until the effects are done.
@@ -156,7 +156,7 @@ class MethodMock:
             # Next, enable the method. The output will be updated by a combinational process.
             self._effects = []
             self._freeze = False
-            sim.set(self.adapter.en, self.enable())
+            sim.set(self.adapter.en, bool(self.enable()))
 
 
 def _bind_mock_args(
