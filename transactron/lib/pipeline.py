@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping, Sequence, Generator
 from dataclasses import dataclass
 from inspect import Parameter, signature
-from typing import NotRequired, Protocol, TypedDict, Unpack, final, cast
+from typing import NotRequired, Protocol, TypedDict, Unpack, final
 
 from amaranth import *
 from amaranth.lib import data
