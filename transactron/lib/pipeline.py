@@ -476,16 +476,17 @@ class PipelineBuilder(Elaboratable):
         """Add a custom stage to the pipeline.
 
         NOTE: This is power-user functionality that allows you to customize
-        the functionality of the pipeline. Only use this is any other function
+        the functionality of the pipeline. Only use this if any other function
         doesn't provide your needs.
 
         The expected function interface of the wrapped function is:
+
         .. highlight:: python
         .. code-block:: python
 
             @p.custom_stage()
-            def _(previous_stage_possble_shapes: dict[str, ShapeLike]):
-                # previous_stage_possble_shapes are the signals that can be provided by
+            def _(previous_stage_possible_shapes: dict[str, ShapeLike]):
+                # previous_stage_possible_shapes are the signals that can be provided by
                 # previous stages
 
                 # This part of the function is called by the decorator, so any things that should
