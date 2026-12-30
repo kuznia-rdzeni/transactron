@@ -22,6 +22,8 @@ from transactron.utils import (
     cyclic_mask_count,
 )
 from hypothesis import given
+
+from test.src_loc import find_src_loc
 import hypothesis.strategies as st
 
 
@@ -31,10 +33,10 @@ class TestSourceLocation(unittest.TestCase):
             return SourceLocation.get(0)
 
         loc = get()
-        line = get.__code__.co_firstlineno + 3
+        expected = find_src_loc(TestSourceLocation.test_get, "loc = get()")
 
-        assert loc == (__file__, line)
-        assert str(loc) == f"{__file__}:{line}"
+        assert loc == expected
+        assert str(loc) == f"{__file__}:{expected[1]}"
 
     def test_get_tuple(self):
         assert f"{SourceLocation.get(('file.py', 1))}" == "file.py:1"

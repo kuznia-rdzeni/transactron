@@ -6,7 +6,13 @@ from collections.abc import Callable, Mapping
 from amaranth.sim._async import SimulatorContext
 from transactron.core.body import AdapterBodyParams
 from transactron.lib.adapters import Adapter, AdapterBase
-from transactron.utils.transactron_helpers import async_mock_def_helper, NestedCollection, nested_collection_items
+from transactron.utils.transactron_helpers import (
+    async_mock_def_helper,
+    NestedCollection,
+    nested_collection_items,
+    SourceLocation,
+    SrcLoc,
+)
 from .testbenchio import TestbenchIO
 from transactron.utils.typing import NameIntDict
 
@@ -40,6 +46,7 @@ class MethodMock:
         validate_arguments: Callable[..., bool] | None = None,
         enable: Callable[[], bool] = lambda: True,
         delay: float = 0,
+        src_loc: int | SrcLoc = 0,
         **kwargs: Unpack[AdapterBodyParams],
     ):
         if isinstance(adapter, Adapter):
@@ -52,6 +59,7 @@ class MethodMock:
         self.validate_arguments = validate_arguments
         self.enable = enable
         self.delay = delay
+        self.src_loc = SourceLocation.get(src_loc)
         self._effects: list[Callable[[], None]] = []
         self._freeze = False
 
@@ -118,7 +126,9 @@ class MethodMock:
                 sim.set(self.adapter.data_in, ret)
             except Exception as e:
                 method = self.adapter.iface
-                e.add_note(f"In return value of mock of method '{method.name}' {method.src_loc}")
+                e.add_note(
+                    f"In return value of mock of method '{method.name}' {method.src_loc} defined at {self.src_loc}"
+                )
                 raise
 
     async def validate_arguments_process(self, sim: SimulatorContext) -> None:
@@ -181,6 +191,8 @@ def _bind_mock_args(
 
 def def_method_mock(
     tb_getter: TestbenchIO | Callable[[], TestbenchIO] | Callable[[Any], TestbenchIO],
+    *,
+    src_loc: int | SrcLoc = 0,
     **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], MethodMock]]:
     """Define a method mock.
@@ -219,6 +231,9 @@ def def_method_mock(
     delay : float
         Simulation time delay for method mock calling. Used for synchronization
         between different mocks and testbench processes.
+    src_loc: int | SrcLoc
+        How many stack frames deep the source location of the definition is taken from.
+        Alternatively, the source location to use instead of the default.
 
     Example
     -------
@@ -234,13 +249,14 @@ def def_method_mock(
         return {"data": data + k}
     ```
     """
+    src_loc = SourceLocation.get(src_loc)
 
     def decorator(func: Callable[..., NameIntDict | None]) -> Callable[[], MethodMock]:
         @functools.wraps(func)
         def mock(func_self=None, /) -> MethodMock:
             tb, f, kw = _bind_mock_args(func_self, tb_getter, func, kwargs)
             assert isinstance(tb, TestbenchIO)
-            return MethodMock(tb.adapter, f, **kw)
+            return MethodMock(tb.adapter, f, src_loc=src_loc, **kw)
 
         mock._transactron_method_mock = 1  # type: ignore
         return mock
@@ -252,6 +268,8 @@ def def_method_mocks(
     tb_getter: TestbenchIO
     | Callable[[], NestedCollection[TestbenchIO]]
     | Callable[[Any], NestedCollection[TestbenchIO]],
+    *,
+    src_loc: int | SrcLoc = 0,
     **kwargs: Unpack[MethodMockParams],
 ) -> Callable[[Callable[..., NameIntDict | None]], Callable[[], list[MethodMock]]]:
     """Define multiple, similar method mocks.
@@ -277,6 +295,7 @@ def def_method_mocks(
         return {"data": data + k}
     ```
     """
+    src_loc = SourceLocation.get(src_loc)
 
     def decorator(func: Callable[..., NameIntDict | None]) -> Callable[[], list[MethodMock]]:
         @functools.wraps(func)
@@ -287,7 +306,7 @@ def def_method_mocks(
                 return {k: functools.partial(v, *key) if k == "enable" else v for k, v in kw.items()}
 
             return [
-                MethodMock(tb.adapter, functools.partial(f, *key), **bind_key(key))
+                MethodMock(tb.adapter, functools.partial(f, *key), src_loc=src_loc, **bind_key(key))
                 for key, tb in nested_collection_items(tbs)
             ]
 

@@ -26,7 +26,6 @@ class _TestModule(Elaboratable):
             if add_transaction_module
             else tested_module
         )
-        self.add_transaction_module = add_transaction_module
 
     def elaborate(self, platform) -> HasElaborate:
         m = Module()
@@ -36,8 +35,6 @@ class _TestModule(Elaboratable):
         m.d.sync += _dummy.eq(1)
 
         m.submodules.tested_module = self.tested_module
-
-        m.domains.sync_neg = ClockDomain(clk_edge="neg", local=True)
 
         return m
 
@@ -74,7 +71,6 @@ class PysimSimulator(Simulator):
         super().__init__(test_module)
 
         self.add_clock(clk_period)
-        self.add_clock(clk_period, domain="sync_neg")
 
         if isinstance(tested_module, HasDebugSignals):
             extra_signals = tested_module.debug_signals
