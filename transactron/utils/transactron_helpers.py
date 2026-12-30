@@ -160,12 +160,15 @@ class SourceLocation(tuple[str, int]):
     __slots__ = ()
 
     @staticmethod
-    def get(src_loc: int | SrcLoc) -> "SourceLocation":
+    def get(src_loc: int | SrcLoc, extra_depth: int = 0) -> "SourceLocation":
         """Returns the given source location, or finds one on the call stack.
 
         For `0`, it is the location from which the function calling `get` was called.
+        A stack depth given as `src_loc` is increased by `extra_depth`.
         """
-        return SourceLocation(tracer.get_src_loc(1 + src_loc) if isinstance(src_loc, int) else src_loc)
+        if isinstance(src_loc, int):
+            return SourceLocation(tracer.get_src_loc(1 + src_loc + extra_depth))
+        return SourceLocation(src_loc)
 
     def relative(self) -> "SourceLocation":
         """Returns this location with the path relative to the current directory."""
@@ -181,7 +184,7 @@ class SourceLocation(tuple[str, int]):
 @deprecated("Use `SourceLocation.get` instead.")
 def get_src_loc(src_loc: int | SrcLoc) -> SourceLocation:
     # Skips two additional stack frames: this function and the wrapper added by `deprecated`.
-    return SourceLocation.get(2 + src_loc if isinstance(src_loc, int) else src_loc)
+    return SourceLocation.get(src_loc, extra_depth=2)
 
 
 def from_layout_field(shape: ShapeLike | LayoutList) -> ShapeLike:
