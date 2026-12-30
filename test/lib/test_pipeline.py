@@ -789,7 +789,8 @@ class CustomStagePipeline(Elaboratable):
         @p.custom_stage()
         def _(all_in_shapes: dict[str, ShapeLike]):
             assert all_in_shapes == {"data": unsigned(8)}
-            m, push = yield {"data2": unsigned(8)}
+            m, push = yield {"data2": unsigned(8), "data3": unsigned(12)}
+            # data3 is unused by next stages, so push will not have it in the layout
             assert push.layout_in.members == {"data2": unsigned(8)}
             pull = Method(o=[("data", unsigned(8))])
 
