@@ -529,7 +529,6 @@ class PipelineBuilder(Elaboratable):
             func: Callable[[dict[str, ShapeLike]], Generator[Mapping[str, ShapeLike], tuple[TModule, Method], Method]],
         ):
             gen = func(self._live_signal_shapes)
-            self._live_signal_shapes = dict(next(gen))
 
             def stage_impl(m: TModule, push: Method) -> Method:
                 try:
@@ -538,7 +537,7 @@ class PipelineBuilder(Elaboratable):
                     return e.value
                 assert False, f"Custom stage from {src_loc} did not return the pull method"
 
-            self._add_custom_stage(stage_impl, src_loc)
+            self._add_custom_stage(next(gen), stage_impl, src_loc)
 
         return decorator
 
@@ -744,7 +743,6 @@ class PipelineBuilder(Elaboratable):
                 )
 
         live_here = dict(self._live_signal_shapes)
-        self._live_signal_shapes.update(gen)
 
         def stage_gen(m: TModule, push: Method):
             pull_items = req.keys() | (push.layout_in.members.keys() - gen.keys())
@@ -771,15 +769,18 @@ class PipelineBuilder(Elaboratable):
 
             return pull
 
-        self._add_custom_stage(stage_gen, src_loc)
+        self._add_custom_stage(self._live_signal_shapes | gen, stage_gen, src_loc)
 
     def _add_custom_stage(
         self,
+        new_live_set: Mapping[str, ShapeLike],
         stage_gen: Callable[[TModule, Method], Method],
         src_loc: SourceLocation,
     ) -> None:
         if self._frozen:
             raise RuntimeError(f"Tried to add a stage {src_loc} after PipelineBuilder finalization")
+
+        self._live_signal_shapes = dict(new_live_set)
 
         connector = self._next_connector or self._default_connector
         self._next_connector = None
