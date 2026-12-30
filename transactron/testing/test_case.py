@@ -3,7 +3,7 @@ import logging
 import os
 import functools
 from contextlib import contextmanager
-from collections.abc import Callable
+from collections.abc import Callable, Generator
 from typing import Concatenate
 from amaranth import *
 from amaranth.sim import *
@@ -23,6 +23,20 @@ __all__ = ["TestCaseWithSimulatorBase"]
 
 
 class TestCaseWithSimulatorBase:
+    """Test case base class for writing tests which use Transactron.
+
+    Intended to be used alone or with some Python test framework.
+    For `pytest`, use `TestCaseWithSimulator`.
+
+    Can be used to set up the simulator and testing environment, which
+    consists of:
+
+    - A `DependencyManager` instance,
+    - Hardware logging handler,
+    - Transactron profile generator,
+    - Signal trace configuration.
+    """
+
     dependency_manager: DependencyManager
 
     @contextmanager
@@ -124,7 +138,7 @@ class TestCaseWithSimulatorBase:
         root_logger.handlers = handlers_before
 
     @contextmanager
-    def ctx_testing_env_next(self):
+    def ctx_testing_env_next(self) -> Generator[None]:
         # File name to be used in the current test run (either standard or hypothesis iteration)
         # for standard tests it will always have the suffix "_0". For hypothesis tests, it will be suffixed
         # with the current hypothesis iteration number, so that each hypothesis run is saved to a
@@ -143,7 +157,7 @@ class TestCaseWithSimulatorBase:
         self._transactron_hypothesis_iter_counter += 1
 
     @contextmanager
-    def ctx_testing_env(self, base_output_file_name: str):
+    def ctx_testing_env(self, base_output_file_name: str) -> Generator[None]:
         # Hypothesis creates a single instance of a test class, which is later reused multiple times.
         # This means that pytest fixtures are only run once. We can take advantage of this behaviour and
         # initialise hypothesis related variables.
@@ -157,7 +171,9 @@ class TestCaseWithSimulatorBase:
             yield
 
     @staticmethod
-    def wrap_testing_env_next[S: "TestCaseWithSimulatorBase", T, **P](func: Callable[Concatenate[S, P], T]):
+    def wrap_testing_env_next[S: "TestCaseWithSimulatorBase", T, **P](
+        func: Callable[Concatenate[S, P], T],
+    ) -> Callable[Concatenate[S, P], T]:
         @functools.wraps(func)
         def wrapper(self, *args: P.args, **kwargs: P.kwargs) -> T:
             with self.ctx_testing_env_next():
@@ -166,8 +182,10 @@ class TestCaseWithSimulatorBase:
         return wrapper
 
     @staticmethod
-    def wrap_testing_env(base_output_file_name: str):
-        def wrap[S: "TestCaseWithSimulatorBase", T, **P](func: Callable[Concatenate[S, P], T]):
+    def wrap_testing_env[S: "TestCaseWithSimulatorBase", T, **P](
+        base_output_file_name: str,
+    ) -> Callable[[Callable[Concatenate[S, P], T]], Callable[Concatenate[S, P], T]]:
+        def wrap(func: Callable[Concatenate[S, P], T]):
             @functools.wraps(func)
             def wrapper(self, *args: P.args, **kwargs: P.kwargs) -> T:
                 with self.ctx_testing_env(base_output_file_name):
@@ -178,7 +196,26 @@ class TestCaseWithSimulatorBase:
         return wrap
 
     @contextmanager
-    def run_simulation(self, module: HasElaborate, max_cycles: float = 10e4, add_transaction_module=True):
+    def run_simulation(
+        self, module: HasElaborate, max_cycles: int = 100_000, add_transaction_module: bool = True
+    ) -> Generator[PysimSimulator]:
+        """Run simulation with implicit processes and mocks.
+
+        Initializes and runs a `PysimSimulator` with implicit processes
+        (which handle logging and profiling) and method mocks added.
+        Use ``with ... as`` syntax to add test processes.
+
+        For parameter documentation, see `PysimSimulator`.
+
+        Examples
+        --------
+        .. highlight:: python
+        .. code-block:: python
+
+            with self.run_simulation(dut) as sim:
+                sim.add_testbench(testbench)
+                sim.add_process(process)
+        """
         clk_period = 1e-6
         sim = PysimSimulator(
             module,
