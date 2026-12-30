@@ -1,7 +1,7 @@
 from collections.abc import Callable, Mapping, Sequence, Generator
 from dataclasses import dataclass
 from inspect import Parameter, signature
-from typing import NotRequired, Protocol, TypedDict, Unpack, final, cast, Any
+from typing import NotRequired, Protocol, TypedDict, Unpack, final, cast
 
 from amaranth import *
 from amaranth.lib import data
@@ -36,12 +36,9 @@ type _ConnectorFactory = Callable[[MethodLayout], _ConnectorModule]
 
 
 class _PipelineNodeProtocol(Protocol):
-    def get_required_fields(self) -> Mapping[str, ShapeLike | None]: ...
+    def get_required_fields(self) -> dict[str, ShapeLike]: ...
 
-    def get_generated_fields(self) -> Mapping[str, ShapeLike]: ...
-
-    def resolve(self, in_shapes: dict[str, ShapeLike]):
-        pass
+    def get_generated_fields(self) -> dict[str, ShapeLike]: ...
 
     def finalize(self, m: TModule, method: Method) -> None: ...
 
@@ -80,47 +77,6 @@ class _CalledMethodNode(_PipelineNodeProtocol):
         m.submodules += ConnectTrans.create(self.method, method)
 
 
-@final
-class _StageNode(_PipelineNodeProtocol):
-    """Descriptor for a node where the pipeline creates a method."""
-
-    def __init__(
-        self,
-        in_shapes: dict[str, ShapeLike | None],
-        out_shapes: dict[str, ShapeLike],
-        name: str,
-        src_loc: SrcLoc,
-        m: TModule,
-        method_body: Callable,
-    ):
-        self.in_shapes = in_shapes
-        self.out_shapes = out_shapes
-        self.method_body = method_body
-        self.name = name
-        self.src_loc = src_loc
-        self.m = m
-        self.method = None
-
-    def get_required_fields(self):
-        return self.in_shapes
-
-    def get_generated_fields(self):
-        return self.out_shapes
-
-    def resolve(self, in_shapes: dict[str, ShapeLike]):
-        if self.method is not None:
-            return
-
-        i = data.StructLayout({k: in_shapes[k] for k in self.in_shapes.keys()})
-        o = data.StructLayout(self.out_shapes)
-        self.method = Method(i=i, o=o, name=self.name, src_loc=self.src_loc)
-        def_method(self.m, self.method)(self.method_body)
-
-    def finalize(self, m: TModule, method: Method) -> None:
-        assert self.method is not None
-        m.submodules += ConnectTrans.create(self.method, method)
-
-
 def _columns_layout(layout: Mapping[str, ShapeLike], fields: Sequence[str]) -> dict[str, ShapeLike]:
     """Replaces each of `fields` (arrays of structures) by its columns."""
     members: list[tuple[str, ShapeLike]] = []
@@ -149,10 +105,6 @@ class _TransposedNode(_PipelineNodeProtocol):
         gen = node.get_generated_fields()
         req = node.get_required_fields()
 
-        # transpose node must have all inputs/outputs known beforehand
-        if any(s is None for s in gen.values()):
-            raise ValueError("Transpose nodes must have inputs' shapes known before finalization")
-
         present = gen.keys() | req.keys()
         if missing := set(fields) - present:
             raise ValueError(f"Fields {missing} to transpose are not in the method layout")
@@ -165,9 +117,6 @@ class _TransposedNode(_PipelineNodeProtocol):
 
     def get_generated_fields(self):
         return _columns_layout(self.gen, self.fields)
-
-    def resolve(self, in_shapes):
-        self.node.resolve(_columns_layout(in_shapes, self.fields))
 
     def finalize(self, m: TModule, method: Method) -> None:
         out_layout = data.StructLayout(self.req)
@@ -200,13 +149,6 @@ class _TransposedNode(_PipelineNodeProtocol):
 # ---------------------------------------------------------------------------
 # PipelineBuilder
 # ---------------------------------------------------------------------------
-
-type _StageGenerator = Callable[
-    [set[str]],
-    Generator[
-        set[str] | Mapping[str, ShapeLike], Mapping[str, ShapeLike] | tuple[TModule, Method, Method], list[Method]
-    ],
-]
 
 
 class PipelineBuilder(Elaboratable):
@@ -245,7 +187,7 @@ class PipelineBuilder(Elaboratable):
     @dataclass
     class _StageInfo:
         src_loc: SourceLocation
-        stage_gen: _StageGenerator
+        stage_gen: Callable[[TModule, Method], Method]
         connector: _ConnectorFactory
 
     def __init__(
@@ -279,11 +221,8 @@ class PipelineBuilder(Elaboratable):
 
         self._frozen = False
         self._clear_frozen = False
-        self._stage_shapes = []
-        self._stage_gens = []
 
         self._stages: list[PipelineBuilder._StageInfo] = []
-        self._any_custom: bool = False
         self._live_signal_shapes: dict[str, ShapeLike] = {}
 
         self._next_connector = None
@@ -291,6 +230,10 @@ class PipelineBuilder(Elaboratable):
 
         self._clear_methods = []
         self.clear = Method()
+
+        self._m: TModule | None = None
+        self._stage_push: list[Method] = []
+        self._stage_pull: list[Method] = []
 
     def add_external(
         self,
@@ -449,8 +392,13 @@ class PipelineBuilder(Elaboratable):
             Optional name for the stage method. Default: ``None``.
         src_loc : int | SrcLoc
             Source location for debugging. Default: ``0``.
-        **kwargs
-            Additional keyword arguments are passed to :meth:`call_method` when the stage is registered.
+        ready : ValueLike
+            Additional combinational ready condition (default: always ready).
+        no_dependency : bool
+            If ``True``, this node has no dependencies on prior pipeline state.
+            The node will be decoupled from the pipeline. Such nodes cannot have required input signals.
+            For more information, see :class:`~transactron.lib.pipeline.PipelineBuilder`.
+            Default: ``False``.
 
         Returns
         -------
@@ -462,7 +410,7 @@ class PipelineBuilder(Elaboratable):
 
         def decorator(func: Callable[..., AssignArg | None]) -> None:
             params = signature(func).parameters
-            i_layout_from_pipeline: dict[str, ShapeLike | None] = {}
+            i_layout_from_pipeline: dict[str, ShapeLike] = {}
             va_args_type = None
             for p in params.values():
                 if p.name == "arg":
@@ -473,14 +421,11 @@ class PipelineBuilder(Elaboratable):
                     break
 
                 if p.name not in self._live_signal_shapes:
-                    if not self._any_custom:
-                        raise TypeError(
-                            f"Pipeline stage function has parameter {p.name} that is not a live signal in the pipeline"
-                        )
+                    raise TypeError(
+                        f"Pipeline stage function has parameter {p.name} that is not a live signal in the pipeline"
+                    )
 
-                    i_layout_from_pipeline[p.name] = None
-                else:
-                    i_layout_from_pipeline[p.name] = self._live_signal_shapes[p.name]
+                i_layout_from_pipeline[p.name] = self._live_signal_shapes[p.name]
 
             if va_args_type is not None:
                 if i is None:
@@ -496,19 +441,37 @@ class PipelineBuilder(Elaboratable):
                     )
 
                 assert not i_layout_from_pipeline
+                i_layout = from_method_layout(i)
+                for var in i_layout.members.keys():
+                    if var not in self._live_signal_shapes:
+                        raise TypeError(
+                            f"Pipeline stage function has input layout field {var} that "
+                            + "is not a live signal in the pipeline"
+                        )
+                    i_layout_from_pipeline[var] = self._live_signal_shapes[var]
 
-            i_layout = from_method_layout(i).members if i is not None else i_layout_from_pipeline
-            o_layout = from_method_layout(o).members
+            if i is not None:
+                i_layout = from_method_layout(i)
+                # check if the input layout matches the i_layout_from_pipeline
+                if i_layout.members != i_layout_from_pipeline:
+                    raise TypeError(
+                        "Pipeline stage function has an input layout that does not match "
+                        "the live signal shapes in the pipeline"
+                    )
+            else:
+                i_layout = from_method_layout(i_layout_from_pipeline.items())
 
-            node = _StageNode(
-                in_shapes=cast(dict[str, ShapeLike | None], i_layout),
-                out_shapes=o_layout,
+            o_layout = from_method_layout(o)
+
+            method = Method(
                 name=name or f"pipeline_stage_{len(self._stages)}",
+                i=i_layout,
+                o=o_layout,
                 src_loc=src_loc,
-                m=m,
-                method_body=func,
             )
-            self._add_node(node, ready, no_dependency=no_dependency, transpose=(), src_loc=src_loc)
+            def_method(m, method)(func)
+
+            self.call_method(method, src_loc=src_loc, ready=ready, no_dependency=no_dependency)
 
         return decorator
 
@@ -523,25 +486,30 @@ class PipelineBuilder(Elaboratable):
         .. highlight:: python
         .. code-block:: python
 
-            @p.custom_stage
-            def _(next_stage_requires):
-                # next_stage_requires is the set of the names of signals required
-                # by the rest of the pipeline
+            @p.custom_stage()
+            def _(previous_stage_possble_shapes):
+                # previous_stage_possble_shapes are the shapes that can be provided by
+                # previous stages
 
-                # we need to specify the input signal names that this stage requires,
-                # in return we get the shapes of the inputs we requested (map name->shape)
-                this_stage_input_shapes = yield this_stage_requires
+                # This part of the function is called by the decorator, so any things that should
+                # be bound from the context around should be re-assigned here
 
-                # this is the last stage where we can do any modifications to current `Module`
+                # We need to specify the signal shapes that this stage can output/pass through.
+                # This is the last stage where we can do any modifications to current `Module`.
+                m, push = yield this_stage_possible_shapes
 
-                # we must return the shapes of the outputs we produce, in return we get
-                # methods for getting the previous stage's inputs and pushing the outputs
-                m, pull, push = yield this_stage_output_shapes
+                # Next parts of this function will execute after the elaboration of current module
+                # and after pipeline being soft-frozen - the only allowed operations on pipeline
+                # is adding external clear methods (meth:`add_external_clear`)
 
-                # at this point we are expected to create transaction/-s that will use those methods
+                # After getting `m : TModule`, and `push : Method` we must implement the stage by
+                # calling `push` method whenever the stage wants to output and creating a `pull`
+                # method that is called when the stage wants inputs.
 
-                # optionally additional clear methods can be returned
-                # return [clear1, clear2]
+                # Any additional clear methods can still be registered via meth:`add_external_clear`
+
+                # The `pull` method needs to be returned at the end
+                return pull
 
         Please note that due to this mechanism not knowing the generated fields from this stage
         at the time of calling, the shape and variable availability checks are not performed for all
@@ -550,8 +518,6 @@ class PipelineBuilder(Elaboratable):
         Please also note that the final part of the body will probably be called after current's module
         elaboration, as such use of caller's ``TModule`` should be avoided.
 
-        If this function is ever called, :meth:``finalize`` must be called too.
-
         Returns
         -------
         Callable
@@ -559,12 +525,20 @@ class PipelineBuilder(Elaboratable):
         """
         src_loc = SourceLocation.get(src_loc)
 
-        def decorator(func: _StageGenerator):
-            self._add_custom_stage(func, src_loc)
+        def decorator(
+            func: Callable[[dict[str, ShapeLike]], Generator[Mapping[str, ShapeLike], tuple[TModule, Method], Method]],
+        ):
+            gen = func(self._live_signal_shapes)
+            self._live_signal_shapes = dict(next(gen))
 
-            # after this stage we don't know live signals
-            self._live_signal_shapes = {}
-            self._any_custom = True
+            def stage_impl(m: TModule, push: Method) -> Method:
+                try:
+                    gen.send((m, push))
+                except StopIteration as e:
+                    return e.value
+                assert False, f"Custom stage from {src_loc} did not return the pull method"
+
+            self._add_custom_stage(stage_impl, src_loc)
 
         return decorator
 
@@ -659,34 +633,39 @@ class PipelineBuilder(Elaboratable):
         list[dict[str, ShapeLike]]
             A list of live variable dicts, one per node.  Each dict maps field names to their types.
         """
-        self.finalize()
-        return self._stage_shapes
+        self._finalize()
+        return [push.layout_in.members for push in self._stage_push]
 
-    def finalize(self):
-        """Check the shapes of the inputs. Only needed when using :meth:``custom_stage``."""
+    def _finalize(self) -> TModule:
         if self._frozen:
-            return
+            assert self._m is not None
+            return self._m
         self._frozen = True
+        self._m = m = TModule()
 
-        stage_gens: list[Generator[Any, Any, list[Method]]] = []
+        if not self._stages:
+            return self._m
+
+        stage_push = []
+        stage_pull = []
 
         # stage 1 -> find required signal names
-        live_set = set()
-        live_set_per_stage: list[set[str]] = []
+        live_layout = data.StructLayout({})
         for stage_info in reversed(self._stages):
-            live_set_per_stage.append(live_set.copy())
-            stage_gen = stage_info.stage_gen(live_set)
-            live_set = next(stage_gen)
-            stage_gens.append(stage_gen)
+            push = Method(i=live_layout)
+            pull = stage_info.stage_gen(m, push)
+            assert pull.layout_in.members == {}
+            stage_push.append(push)
+            stage_pull.append(pull)
+            live_layout = pull.layout_out
 
-            if not isinstance(live_set, set) or any(not isinstance(e, str) for e in live_set):
-                raise RuntimeError(f"Stage ({stage_info.src_loc}) didn't return set[str]")
+        self._stage_push = list(reversed(stage_push))
+        self._stage_pull = list(reversed(stage_pull))
 
-        stage_gens.reverse()
-        live_set_per_stage.reverse()
+        if live_layout.members:
+            raise RuntimeError(f"Pipeline could not satisfy following inputs: {live_layout.members}")
 
-        if live_set:
-            raise RuntimeError(f"Pipeline could not satisfy following inputs: {live_set}")
+        live_set_per_stage = [push.layout_in.members for push in self._stage_push]
 
         # check if there are any moments in the pipeline where there are no live variables
         # (besides the end)
@@ -701,80 +680,31 @@ class PipelineBuilder(Elaboratable):
         assert not live_set_per_stage[-1], "There should be no live variables after the end of the pipeline"
         assert len(live_set_per_stage) == len(self._stages), "There should be one live variable dict per node"
 
-        # stage 2 -> find signal shapes
-        stage_shapes = []
-        live_shapes = {}
-        for i, stage in enumerate(stage_gens):
-            live_shapes = stage.send(live_shapes)
-            stage_shapes.append(live_shapes.copy())
-
-            # check contract
-            if not isinstance(live_shapes, dict):
-                raise RuntimeError(f"Stage {i} ({self._stages[i].src_loc}) didn't return a dict of shapes")
-
-            if live_shapes.keys() != live_set_per_stage[i]:
-                raise RuntimeError(
-                    f"Stage {i} ({self._stages[i].src_loc}) didn't return the same set of signals the second time"
-                )
-
-        self._stage_shapes = stage_shapes
-        self._stage_gens = stage_gens
+        return self._m
 
     def elaborate(self, platform) -> TModule:
-        if self._any_custom and not self._frozen:
-            raise RuntimeError(f"Pipeline ({self.src_loc}) has custom stages, but finalize was not called")
+        m = self._finalize()
 
-        self.finalize()
         self._clear_frozen = True
-
-        m = TModule()
-
         clear_methods = self._clear_methods.copy()
 
-        live_types = self.get_live_signals()
+        if self._stages:
 
-        read_methods: list[Method | None] = [None] * len(self._stages)
-        write_methods: list[Method | None] = [None] * len(self._stages)
+            @def_method(m, self._stage_pull[0])
+            def _():
+                pass
 
-        for i in range(len(self._stages) - 1):
-            read_methods[i + 1] = Method(name=f"{i}_pipeline_read", o=live_types[i].items())
-            write_methods[i] = Method(name=f"{i}_pipeline_write", i=live_types[i].items())
-
-        pipeline_start = Method()
-
-        @def_method(m, pipeline_start)
-        def _():
-            pass
-
-        pipeline_end = Method()
-
-        @def_method(m, pipeline_end)
-        def _():
-            pass
-
-        read_methods[0] = pipeline_start
-        write_methods[-1] = pipeline_end
-
-        for i, stage_info in enumerate(self._stages):
-            stage_gen = self._stage_gens[i]
-            read = read_methods[i]
-            write = write_methods[i]
-
-            try:
-                stage_gen.send((m, read, write))
-                raise RuntimeError(f"Stage ({stage_info.src_loc}) should end after getting pull and push methods")
-            except StopIteration as e:
-                clear_methods += e.value
+            @def_method(m, self._stage_push[-1])
+            def _():
+                pass
 
         for i in range(1, len(self._stages)):
             stage = self._stages[i]
-            prev_write = write_methods[i - 1]
-            curr_read = read_methods[i]
-            assert curr_read is not None
-            assert prev_write is not None
+            prev_push = self._stage_push[i - 1]
+            curr_read = self._stage_pull[i]
 
-            m.submodules[f"{i}_connector"] = connector = stage.connector(prev_write.layout_in)
-            prev_write.provide(connector.write)
+            m.submodules[f"{i}_connector"] = connector = stage.connector(prev_push.layout_in)
+            prev_push.provide(connector.write)
             curr_read.provide(connector.read)
 
             clear_methods.append(connector.clear)
@@ -782,7 +712,7 @@ class PipelineBuilder(Elaboratable):
         @def_method(m, self.clear, nonexclusive=True)
         def _():
             for clear_method in clear_methods:
-                _ = clear_method(m)
+                clear_method(m)
 
         return m
 
@@ -803,74 +733,50 @@ class PipelineBuilder(Elaboratable):
         if no_dependency and req:
             raise ValueError("No-dependency nodes cannot have required signals")
 
-        def check_against(signal_shapes, strict):
-            for k, v in req.items():
-                if strict and k not in signal_shapes:
-                    raise ValueError(f"Input signal {k} from {src_loc} is required but not provided")
+        for k, v in req.items():
+            if k not in self._live_signal_shapes:
+                raise ValueError(f"Input signal {k} from {src_loc} is required but not provided")
 
-                if v is not None and signal_shapes[k] != v:
-                    raise ValueError(
-                        f"Input signal {k} from {src_loc} has incompatible shape: "
-                        f"expected {v!r}, got {signal_shapes[k]!r}"
-                    )
+            if self._live_signal_shapes[k] != v:
+                raise ValueError(
+                    f"Input signal {k} from {src_loc} has incompatible shape: "
+                    f"expected {v!r}, got {self._live_signal_shapes[k]!r}"
+                )
 
-        # check for early errors
-        check_against(self._live_signal_shapes, strict=not self._any_custom)
+        live_here = dict(self._live_signal_shapes)
         self._live_signal_shapes.update(gen)
 
-        if not self._any_custom:
-            node.resolve(self._live_signal_shapes)
-
-        def stage_gen(next_required_fields: set[str]):
-            this_required_fields = next_required_fields - gen.keys() | req.keys()
-
-            if not self.allow_unused:
-                # check if we are generating a field that is never used
-                unused = gen.keys() - next_required_fields
-                if unused:
-                    raise ValueError(
-                        f"Pipeline node from {src_loc} generates fields {unused} which are not used by any later node"
-                    )
-
-            input_shapes = yield this_required_fields
-            assert input_shapes.keys() == this_required_fields
-            check_against(input_shapes, strict=True)
-
-            full_req = {k: input_shapes[k] for k in req}
-            node.resolve(full_req)
+        def stage_gen(m: TModule, push: Method):
+            pull_items = req.keys() | (push.layout_in.members.keys() - gen.keys())
+            pull = Method(o=[(k, live_here[k]) for k in pull_items])
 
             in_layout = data.StructLayout(gen)
-            out_layout = data.StructLayout(full_req)
+            out_layout = data.StructLayout(req)
             stage_method = Method(i=in_layout, o=out_layout)
-
-            output_shapes = {k: gen[k] if k in gen else input_shapes[k] for k in next_required_fields}
-
-            m, pull, push = yield output_shapes
 
             @def_method(m, stage_method, ready=ready)
             def _(arg):
                 prev_signals = pull(m)
                 next_signals = {k: arg[k] if k in gen else prev_signals[k] for k in push.layout_in.members}
                 push(m, next_signals)
-                return {k: prev_signals[k] for k in full_req}
+                return {k: prev_signals[k] for k in req}
 
-            clears = []
             if no_dependency:
                 nodep = Pipe(stage_method.layout_in)
                 node.finalize(m, nodep.write)
                 m.submodules += [nodep, ConnectTrans.create(nodep.read, stage_method)]
-                clears += [nodep.clear]
+                self.add_external_clear(nodep.clear)
             else:
                 node.finalize(m, stage_method)
 
-            return clears
+            return pull
 
         self._add_custom_stage(stage_gen, src_loc)
 
     def _add_custom_stage(
         self,
-        stage_gen: _StageGenerator,
-        src_loc: SrcLoc,
+        stage_gen: Callable[[TModule, Method], Method],
+        src_loc: SourceLocation,
     ) -> None:
         if self._frozen:
             raise RuntimeError(f"Tried to add a stage {src_loc} after PipelineBuilder finalization")

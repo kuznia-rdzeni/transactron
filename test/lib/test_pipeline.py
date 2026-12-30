@@ -1,5 +1,6 @@
 import random
 
+from amaranth import ShapeLike
 import pytest
 from amaranth import *
 from amaranth.lib import data
@@ -522,7 +523,7 @@ class TypeMismatchPipeline(Elaboratable):
 
 class TestTypeValidation(TestCaseWithSimulator):
     def test_shape_mismatch_raises(self):
-        with pytest.raises(ValueError, match="incompatible shape"):
+        with pytest.raises(ValueError, match="Shapes not matching"):
             with self.run_simulation(TypeMismatchPipeline()):
                 pass
 
@@ -786,11 +787,11 @@ class CustomStagePipeline(Elaboratable):
         p.add_external(self.write)
 
         @p.custom_stage()
-        def _(output_names: set[str]):
-            assert output_names == {"data2"}
-            input_shapes = yield {"data"}
-            assert input_shapes == {"data": unsigned(8)}
-            m, pull, push = yield {"data2": unsigned(8)}
+        def _(all_in_shapes: dict[str, ShapeLike]):
+            assert all_in_shapes == {"data": unsigned(8)}
+            m, push = yield {"data2": unsigned(8)}
+            assert push.layout_in.members == {"data2": unsigned(8)}
+            pull = Method(o=[("data", unsigned(8))])
 
             data = Signal(unsigned(8))
             with Transaction().body(m, ready=data == 0):
@@ -806,14 +807,15 @@ class CustomStagePipeline(Elaboratable):
             def _():
                 m.d.sync += self.local_clearing.eq(1)
 
-            return [clear_local]
+            p.add_external_clear(clear_local)
+
+            return pull
 
         @p.stage(m, o=[("data", unsigned(8))])
         def _(data2):
             return {"data": data2}
 
         p.add_external(self.read)
-        p.finalize()
 
         self.clear.provide(p.clear)
 
