@@ -102,15 +102,12 @@ class _TransposedNode(_PipelineNodeProtocol):
             raise TypeError("Transposed fields must be a sequence of field names, not a string")
         self.node = node
         self.fields = fields
-        gen = node.get_generated_fields()
-        req = node.get_required_fields()
+        self.gen = node.get_generated_fields()
+        self.req = node.get_required_fields()
 
-        present = gen.keys() | req.keys()
+        present = self.gen.keys() | self.req.keys()
         if missing := set(fields) - present:
             raise ValueError(f"Fields {missing} to transpose are not in the method layout")
-
-        self.req = cast(dict[str, ShapeLike], dict(req))
-        self.gen = dict(gen)
 
     def get_required_fields(self):
         return _columns_layout(self.req, self.fields)
@@ -487,8 +484,8 @@ class PipelineBuilder(Elaboratable):
         .. code-block:: python
 
             @p.custom_stage()
-            def _(previous_stage_possble_shapes):
-                # previous_stage_possble_shapes are the shapes that can be provided by
+            def _(previous_stage_possble_shapes: dict[str, ShapeLike]):
+                # previous_stage_possble_shapes are the signals that can be provided by
                 # previous stages
 
                 # This part of the function is called by the decorator, so any things that should
@@ -496,17 +493,21 @@ class PipelineBuilder(Elaboratable):
 
                 # We need to specify the signal shapes that this stage can output/pass through.
                 # This is the last stage where we can do any modifications to current `Module`.
+                this_stage_possible_shapes: Mapping[str, ShapeLike]
                 m, push = yield this_stage_possible_shapes
 
-                # Next parts of this function will execute after the elaboration of current module
+                # Please note that push can have some elements from this_stage_possible_shapes missing
+                # due to next stages not using those signals
+
+                # This part of the function will execute after the elaboration of current module
                 # and after pipeline being soft-frozen - the only allowed operations on pipeline
-                # is adding external clear methods (meth:`add_external_clear`)
+                # is adding external clear methods (:meth:`add_external_clear`)
 
                 # After getting `m : TModule`, and `push : Method` we must implement the stage by
                 # calling `push` method whenever the stage wants to output and creating a `pull`
                 # method that is called when the stage wants inputs.
 
-                # Any additional clear methods can still be registered via meth:`add_external_clear`
+                # Any additional clear methods can still be registered via :meth:`add_external_clear`
 
                 # The `pull` method needs to be returned at the end
                 return pull
