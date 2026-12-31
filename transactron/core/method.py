@@ -152,21 +152,19 @@ class Method(TransactionBase["Transaction | Method"]):
         if isinstance(self._body_ptr, Method):
             self._body_ptr = self._body_ptr._body
             return self._body_ptr
-        raise RuntimeError(f"Method '{self.name}' {self.src_loc} not defined")
+        raise RuntimeError(f"{self!r} not defined")
 
     def _set_impl(self, value: "Body | Method"):
         if isinstance(self._body_ptr, Body):
-            raise RuntimeError(f"Method '{self.name}' {self.src_loc} already defined at {self._body_ptr.def_src_loc}")
+            raise RuntimeError(f"{self!r} already defined at {self._body_ptr.def_src_loc}")
         if isinstance(self._body_ptr, Method):
             provider = self._body_ptr
-            raise RuntimeError(
-                f"Method '{self.name}' {self.src_loc} already provided by '{provider.name}' {provider.src_loc}"
-            )
+            raise RuntimeError(f"{self!r} already provided by {provider!r}")
         if value.data_in.shape() != self.layout_in or value.data_out.shape() != self.layout_out:
             raise ValueError(
                 textwrap.dedent(
                     f"""\
-                    Method {value.name} at {value.src_loc} has different interface than {self.name} at {self.src_loc}
+                    {value!r} has different interface than {self!r}
                     {value.name} input: {value.data_in.shape()}
                     {value.name} output: {value.data_out.shape()}
                     {self.name} input: {self.layout_in}
@@ -343,7 +341,7 @@ class Method(TransactionBase["Transaction | Method"]):
                 ret = my_sum_method(m, {"arg1": 2, "arg2": 3})
         """
         if arg is not None and kwargs:
-            raise ValueError(f"Method '{self.name}' call with both keyword arguments and legacy record argument")
+            raise ValueError(f"{self!r} call with both keyword arguments and legacy record argument")
 
         if arg is None:
             arg = kwargs
@@ -359,7 +357,7 @@ class Method(TransactionBase["Transaction | Method"]):
         try:
             m.d.top_comb += assign(arg_rec, arg, fields=AssignType.ALL)
         except Exception as e:
-            e.add_note(f"In call of method '{self.name}' {self.src_loc}")
+            e.add_note(f"In call of {self!r}")
             raise
 
         caller = Body.get()
@@ -368,7 +366,7 @@ class Method(TransactionBase["Transaction | Method"]):
         return self.data_out
 
     def __repr__(self) -> str:
-        return f"(method {self.name})"
+        return f"<Method '{self.name}' at {self.src_loc}>"
 
     def debug_signals(self) -> DebugBundle:
         return [self.ready, self.run, self.data_in, self.data_out]

@@ -159,6 +159,10 @@ class TestbenchIO(Elaboratable):
         """
         self.adapter = adapter
 
+    def __repr__(self) -> str:
+        method = self.adapter.iface
+        return f"<TestbenchIO of '{method.name}' at {method.src_loc}>"
+
     def elaborate(self, platform):
         m = Module()
         m.submodules += self.adapter
@@ -305,8 +309,7 @@ class TestbenchIO(Elaboratable):
         try:
             self.set_inputs(sim, data)
         except Exception as e:
-            method = self.adapter.iface
-            e.add_note(f"In call of method '{method.name}' {method.src_loc}")
+            e.add_note(f"In call of {self.adapter.iface!r}")
             raise
 
     def get_call_result(self, sim: TestbenchContext) -> MethodData | None:
@@ -408,7 +411,7 @@ class TestbenchIO(Elaboratable):
         """
         ret = await self.call_try(sim, data, **kwdata)
         if ret is None:
-            raise AssertionError(f"Call to method '{self.adapter.iface.name}' did not succeed")
+            raise AssertionError(f"Call to {self.adapter.iface!r} did not succeed")
         return ret
 
     async def call(self, sim: SimulatorContext, data={}, /, **kwdata) -> MethodData:

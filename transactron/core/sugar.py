@@ -2,7 +2,7 @@ from collections.abc import Sequence, Callable
 from amaranth import *
 from amaranth_types import ValueLike
 from typing import Concatenate, ParamSpec, Unpack
-from transactron.core.body import BodyParams
+from transactron.core.body import Body, BodyParams
 from transactron.utils import *
 from transactron.utils.assign import AssignArg
 from functools import partial
@@ -84,13 +84,14 @@ def def_method(
         ret_out = None
 
         with method.body(m, ready=ready, out=out, src_loc=src_loc, **kwargs) as arg:
+            body = Body.get()
             ret_out = method_def_helper(method, func, arg)
 
         if ret_out is not None:
             try:
                 m.d.top_comb += assign(out, ret_out, fields=AssignType.ALL)
             except Exception as e:
-                e.add_note(f"In return value of method '{method.name}' {method.src_loc} defined at {src_loc}")
+                e.add_note(f"In return value of method {body!r}")
                 raise
 
     return decorator

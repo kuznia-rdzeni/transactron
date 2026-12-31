@@ -88,15 +88,13 @@ class Transaction(TransactionBase["Transaction | Method"]):
     def _body(self) -> TBody:
         if self._body_ptr is not None:
             return TBody(self._body_ptr)
-        raise RuntimeError(f"Transaction '{self.name}' {self.src_loc} not defined")
+        raise RuntimeError(f"{self!r} not defined")
 
     def _set_impl(self, m: TModule, value: Body):
         if self._body_ptr is not None:
-            raise RuntimeError(
-                f"Transaction '{self.name}' {self.src_loc} already defined at {self._body_ptr.def_src_loc}"
-            )
+            raise RuntimeError(f"{self!r} already defined at {self._body_ptr.def_src_loc}")
         if value.data_in.shape().size != 0 or value.data_out.shape().size != 0:
-            raise ValueError(f"Transaction body {value.name} {value.src_loc} has invalid interface")
+            raise ValueError(f"Transaction body {value!r} has invalid interface")
         self._body_ptr = value
         m.d.top_comb += self.ready.eq(value.ready)
         m.d.top_comb += self.runnable.eq(value.runnable)
@@ -161,7 +159,7 @@ class Transaction(TransactionBase["Transaction | Method"]):
         log.assertion(m, ~ready_ctx | self.run, f"Transaction '{self.name}' was not run", src_loc=self.src_loc)
 
     def __repr__(self) -> str:
-        return f"(transaction {self.name})"
+        return f"<Transaction '{self.name}' at {self.src_loc}>"
 
     def debug_signals(self) -> DebugBundle:
         return [self.ready, self.runnable, self.run]

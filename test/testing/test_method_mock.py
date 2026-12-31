@@ -295,10 +295,12 @@ class TestMethodMockErrors(TestCaseWithSimulator):
         with pytest.raises(ValueError) as exc_info:
             self.run_circuit({"bar": 1}, {"input": 1})
         mock_loc = find_src_loc_re(TestMethodMockErrors.run_circuit, "@def_method_mock(")
-        exc_info.match(rf"return value of mock of method 'method' .*test_method_mock\.py:\d+ defined at {mock_loc}")
+        decl_loc = find_src_loc_re(SimpleMethodMockTestCircuit.__init__, "self.method = Method(")
+        exc_info.match(f"return value of <MethodMock of 'method' at {decl_loc} defined at {mock_loc}>")
 
     def test_invalid_call(self):
-        with pytest.raises(ValueError, match=r"call of method 'wrapper' .*test_method_mock\.py:\d+"):
+        decl_loc = find_src_loc_re(SimpleMethodMockTestCircuit.__init__, "self.wrapper = Method(")
+        with pytest.raises(ValueError, match=f"call of <Method 'wrapper' at {decl_loc}>"):
             self.run_circuit({"output": 1}, {"bar": 1})
 
 
