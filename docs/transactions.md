@@ -25,7 +25,7 @@ A [short video introduction](https://video.infosec.exchange/w/kLKCRGDVQTegfdCqji
 
 ### Implementing transactions
 
-The standard way to implement a transaction as a part of Amaranth `Elaboratable` is by using a `with` block:
+The standard way to implement a transaction as a part of an Amaranth `Elaboratable` (a Transactron component) is by using a `with` block:
 
 ```python
 class MyThing(Elaboratable):
@@ -58,7 +58,7 @@ Please remember that this is not a Python `if` statement -- the *Python code* in
 
 ### Implementing methods
 
-As methods are used as a way to communicate with other `Elaboratable`s, they are typically declared in the `Elaboratable`'s constructor, and then defined in the `elaborate` method:
+As methods are used as a way to communicate with other Transactron components, they are typically declared in the `Elaboratable`'s constructor, and then defined in the `elaborate` method:
 
 ```python
 class MyOtherThing(Elaboratable):
@@ -104,8 +104,8 @@ class MyOtherThing(Elaboratable):
 The `def_method` technique presented above is a convenience syntax, but it works just like other Amaranth `with` blocks.
 In particular, the *Python code* inside the unnamed `def` function is always executed once.
 
-If a given `Elaboratable` depends on a method defined in another `Elaboratable`, it should declare it in the constructor, but not define it.
-The definition is then provided using `provide` outside both `Elaboratable`s.
+If a given Transactron component depends on a method defined in another component, it should declare it in the constructor, but not define it.
+The definition is then provided using `provide` outside both components.
 
 ```python
 class MyThing(Elaboratable):
@@ -132,8 +132,8 @@ class LargerThing(Elaboratable):
 
 Sometimes, there might be two alternative ways to implement some functionality:
 
-* Using a transaction, which calls methods on other `Elaboratable`s.
-* Using a method, which is called from other `Elaboratable`s.
+* Using a transaction, which calls methods on other components.
+* Using a method, which is called from other components.
 
 Deciding on a best method is not always easy.
 An important question to ask yourself is -- is this functionality something that runs independently from other things (not in lock-step)?
@@ -246,20 +246,22 @@ Methods have a similar mechanism, which uses the `ready` parameter on `def_metho
 def _(arg): ...
 ```
 
-The `ready` signal typically should only depend on the internal state of an `Elaboratable`.
+The `ready` signal typically should only depend on the internal state of the component.
 Other dependencies risk introducing combinational loops.
 In certain occasions, it is possible to relax this requirement; see e.g. [Scheduling order](#scheduling-order).
 
 ## The library
 
 The transaction framework is designed to facilitate code re-use.
-It includes a library, which contains `Elaboratable`s providing useful methods and transactions.
+It includes a library, which contains Transactron components providing useful methods and transactions.
 The most useful ones are:
 
 * `ConnectTrans`, for connecting two methods together with a transaction.
-* `FIFO`, for queues accessed with two methods, `read` and `write`.
+* Connector components: `BasicFifo`, `Pipe`, `Forwarder` and `Connect`, which allow for connecting components in different ways.
 * `Adapter` and `AdapterTrans`, for communicating with transactions and methods from plain Amaranth code.
   These are very useful in testbenches.
+* `MemoryBank`, which gives a method-oriented interface to synchronous memories, and `AsyncMemoryBank` for asynchronous ones.
+* `PipelineBuilder`, which allows simple construction of pipelined components.
 
 ## Advanced concepts
 
@@ -343,3 +345,77 @@ with Transaction().body(m):
 Nested transactions and methods can only run if the parent also runs.
 The converse is not true: it is possible that only the parent runs, but the nested transaction or method doesn't (because of other limitations).
 Nesting implies scheduling order: the nested transaction or method is considered for execution after the parent.
+
+### Argument validation
+
+There are some situations where the validity of the call depends not only on the state of the component, but also on the call arguments.
+For example, a queue might be capable of receiving multiple elements in a single clock cycle.
+When it is nearly full, it can still accept small writes, but not large ones.
+For such use cases, Transactron has an argument validation mechanism.
+
+To use argument validation, add a `validate_arguments` argument to `def_method`.
+It should be a function which takes method arguments and returns an Amaranth expression interpreted as a Boolean value.
+
+```python
+@def_method(m, method, validate_arguments=lambda foo, bar: expr)
+def _(foo, bar): ...
+```
+
+If multiple callers are trying to call the method in the same clock cycle, only the calls with valid arguments are taken into consideration -- argument validation influences the transaction scheduling.
+
+When using this feature, you must be aware of its limitations.
+Argument validation adds more combinational dependencies from the callers to the transaction scheduler, which may impact the maximum clock frequency in some cases.
+Also, the validator circuit is instantiated for every caller, which may impact the circuit size.
+
+### Nonexclusive methods
+
+Some methods can be safely called multiple times in a single clock cycle.
+This includes methods which do not change state, but also other idempotent operations, such as clearing.
+
+A method can be marked as nonexclusive by adding `nonexclusive=True` to its definition:
+
+```python
+@def_method(m, method, nonexclusive=True)
+def _(): ...
+```
+
+Multiple calls to a nonexclusive method do not conflict and all get the same return value.
+A nonexclusive method cannot take arguments (unless it has a custom combiner).
+Nonexclusive methods may call other methods, which do not need to be nonexclusive themselves.
+
+### Custom combiners
+
+Some methods are not idempotent by themselves, but their behavior for multiple simultaneous calls can still easily be combined so that the end result can be achieved by a single call for some argument.
+For example, suppose that we have a method which computes an XOR of all of its call arguments since reset.
+As XOR is associative and commutative, it can be computed for the arguments of every active caller, and then XORed to the state.
+
+To achieve that, a method can be declared as nonexclusive with a custom combiner:
+
+```python
+@def_method(m, method, nonexclusive=True, combiner=lambda m, args, runs: ...)
+def _(foo, bar): ...
+```
+
+The combiner takes three arguments: `m`, `args` and `runs`:
+
+- The `m` argument is a `Module` (not `TModule`!), which can be used for helper signals.
+- The `args` argument is a list of arguments, as Amaranth structures, of size equal to the number of callers.
+- The `runs` argument is a bit vector of the same size as `args`, whose bits indicate which of the calls are active.
+
+It should return the combined argument, using the same conventions as method returns (i.e. you can use both structures and dicts).
+
+When using this feature, be mindful of the performance characteristics of the combiner function for the number of callers you expect in your application.
+
+### Single-caller methods
+
+In some use cases, it is useful when method arguments combinationally influence the method scheduling process in some way.
+This happens e.g. when `condition` is used on method arguments.
+This use has the unfortunate effect that the scheduler can no longer select callers correctly: the method argument comes from a mux which depends on the scheduler, while the scheduler depends on the argument -- a combinational cycle.
+In such a situation, a method can be defined as single-caller, which improves error messages (but still does not allow multiple calls).
+
+A single-caller method definition looks as follows:
+
+```python
+@def_method(m, method, single_caller=True)
+def _(): ...
+```
