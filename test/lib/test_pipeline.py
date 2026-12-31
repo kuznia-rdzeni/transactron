@@ -1,5 +1,6 @@
 import random
 
+from amaranth import ShapeLike
 import pytest
 from amaranth import *
 from amaranth.lib import data
@@ -522,7 +523,7 @@ class TypeMismatchPipeline(Elaboratable):
 
 class TestTypeValidation(TestCaseWithSimulator):
     def test_shape_mismatch_raises(self):
-        with pytest.raises(ValueError, match="not matching"):
+        with pytest.raises(ValueError, match="Shapes not matching"):
             with self.run_simulation(TypeMismatchPipeline()):
                 pass
 
@@ -761,6 +762,81 @@ class TestCustomConnector(TestCaseWithSimulator):
             await m.write.call(sim, data=200)
             assert (await m.read.call_try(sim)).data == 101
             assert (await m.read.call_try(sim)).data == 201
+
+        with self.run_simulation(m) as sim:
+            sim.add_testbench(tester)
+
+
+# ---------------------------------------------------------------------------
+# Custom stage: full power mode
+# ---------------------------------------------------------------------------
+
+
+class CustomStagePipeline(Elaboratable):
+    def __init__(self):
+        self.write = Method(i=[("data", unsigned(8))])
+        self.read = Method(o=[("data", unsigned(8))])
+        self.clear = Method()
+        self.local_clearing = Signal()
+
+    def elaborate(self, platform):
+        m = TModule()
+        m._MustUse__silence = True  # type: ignore
+
+        m.submodules.pipeline = p = PipelineBuilder()
+        p.add_external(self.write)
+
+        @p.custom_stage()
+        def _(all_in_shapes: dict[str, ShapeLike]):
+            assert all_in_shapes == {"data": unsigned(8)}
+            m, push = yield {"data2": unsigned(8), "data3": unsigned(12)}
+            # data3 is unused by next stages, so push will not have it in the layout
+            assert push.layout_in.members == {"data2": unsigned(8)}
+            pull = Method(o=[("data", unsigned(8))])
+
+            data = Signal(unsigned(8))
+            with Transaction().body(m, ready=data == 0):
+                m.d.sync += data.eq(pull(m))
+
+            with Transaction().body(m, ready=data != 0):
+                push(m, data2=data)
+                m.d.sync += data.eq(data - 1)
+
+            clear_local = Method()
+
+            @def_method(m, clear_local)
+            def _():
+                m.d.sync += self.local_clearing.eq(1)
+
+            p.add_external_clear(clear_local)
+
+            return pull
+
+        @p.stage(m, o=[("data", unsigned(8))])
+        def _(data2):
+            return {"data": data2}
+
+        p.add_external(self.read)
+
+        self.clear.provide(p.clear)
+
+        return m
+
+
+class TestCustomStage(TestCaseWithSimulator):
+    def test_custom_stage(self):
+        dut = CustomStagePipeline()
+        m = SimpleTestCircuit(dut)
+
+        async def tester(sim: TestbenchContext):
+            await m.write.call(sim, data=3)
+            assert (await m.read.call(sim)).data == 3
+            assert (await m.read.call(sim)).data == 2
+            assert (await m.read.call(sim)).data == 1
+            assert await m.read.call_try(sim) is None
+
+            await m.clear.call(sim)
+            assert sim.get(dut.local_clearing)
 
         with self.run_simulation(m) as sim:
             sim.add_testbench(tester)
