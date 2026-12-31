@@ -10,6 +10,8 @@ from transactron.utils import UniformObject
 from transactron.testing.method_mock import MethodMock, def_method_mock, def_method_mocks
 from transactron.lib import *
 
+from test.src_loc import find_src_loc_re
+
 
 class SimpleMethodMockTestCircuit(Elaboratable):
     method: Required[Method]
@@ -290,8 +292,10 @@ class TestMethodMockErrors(TestCaseWithSimulator):
             sim.add_testbench(process)
 
     def test_invalid_return(self):
-        with pytest.raises(ValueError, match=r"return value of mock of method 'method' .*test_method_mock\.py:\d+"):
+        with pytest.raises(ValueError) as exc_info:
             self.run_circuit({"bar": 1}, {"input": 1})
+        mock_loc = find_src_loc_re(TestMethodMockErrors.run_circuit, "@def_method_mock(")
+        exc_info.match(rf"return value of mock of method 'method' .*test_method_mock\.py:\d+ defined at {mock_loc}")
 
     def test_invalid_call(self):
         with pytest.raises(ValueError, match=r"call of method 'wrapper' .*test_method_mock\.py:\d+"):

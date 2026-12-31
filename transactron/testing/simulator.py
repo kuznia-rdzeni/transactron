@@ -45,11 +45,27 @@ class PysimSimulator(Simulator):
     def __init__(
         self,
         module: HasElaborate,
-        max_cycles: float = 10e4,
-        add_transaction_module=True,
-        traces_file=None,
-        clk_period=1e-6,
+        max_cycles: float = 100_000,
+        add_transaction_module: bool = True,
+        traces_file: str | None = None,
+        clk_period: float = 1e-6,
     ):
+        """
+        Parameters
+        ----------
+        module: HasElaborate
+            The module to simulate.
+        max_cycles: float, optional
+            Simulation time limit, in cycles. Must be positive. If omitted,
+            a default of 100 thousand cycles is used.
+        add_transaction_module: bool, optional
+            If true, `module` is wrapped with a `TransactronContextElaboratable`.
+        traces_file: str, optional
+            Name of the signal trace file to be written.
+        clk_period: float, optional
+            Clock period of the `sync` domain clock, measured in seconds. If
+            omitted, a default of 1 microsecond is used.
+        """
         test_module = _TestModule(module, add_transaction_module)
         self.tested_module = tested_module = test_module.tested_module
         super().__init__(test_module)

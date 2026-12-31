@@ -1,4 +1,5 @@
 from collections.abc import Generator, Iterable
+from warnings import deprecated
 from amaranth import *
 from amaranth.lib.data import View, StructLayout
 from amaranth.sim._async import SimulatorContext, TestbenchContext, TickTrigger
@@ -269,12 +270,15 @@ class TestbenchIO(Elaboratable):
         """
         return sim.get(self.adapter.data_out)
 
+    @deprecated("Use CallTrigger.sample instead")
     def sample_outputs(self, sim: SimulatorContext) -> TickTrigger:
         return sim.tick().sample(self.adapter.data_out)
 
+    @deprecated("Use CallTrigger.until_done instead")
     def sample_outputs_until_done(self, sim: SimulatorContext):
         return self.sample_outputs(sim).until(self.adapter.done)
 
+    @deprecated("Use CallTrigger.sample instead")
     def sample_outputs_done(self, sim: SimulatorContext) -> TickTrigger:
         return sim.tick().sample(self.adapter.data_out, self.adapter.done)
 
