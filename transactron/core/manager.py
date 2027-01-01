@@ -60,10 +60,10 @@ class MethodMap:
         self.method_parents = defaultdict[MBody, list[Body]](list)
 
         def path_str(path: Sequence[MBody]) -> str:
-            return " -> ".join(f"{method.name} {method.src_loc}" for method in path)
+            return " -> ".join(f"{method!r}" for method in path)
 
         def report_cycle(method: MBody, ancestors: tuple[MBody, ...]):
-            msg = f"Method '{method.name}' {method.src_loc} calls itself through the following call path:"
+            msg = f"Method {method!r} calls itself through the following call path:"
             msg += f"\n{path_str(ancestors[ancestors.index(method) :])}"
             raise RuntimeError(msg)
 
@@ -79,7 +79,7 @@ class MethodMap:
             lcp_len = len(longest_common_prefix(first_path, second_path))
             lca_node = first_path[lcp_len - 1] if lcp_len > 0 else root
 
-            msg = f"Method '{method.name}' {method.src_loc} called twice from '{lca_node.name}' {lca_node.src_loc}"
+            msg = f"Method {method!r} called twice from {lca_node!r}"
             msg += f"\nFirst call path: {path_str(first_path[lcp_len:])}"
             msg += f"\nSecond call path: {path_str(second_path[lcp_len:])}"
             raise RuntimeError(msg)
@@ -285,10 +285,7 @@ class TransactionManager(Elaboratable):
             end = relation.end
             if not relation.conflict:  # relation added with schedule_before
                 if end.def_order < start.def_order and not relation.silence_warning:
-                    raise RuntimeError(
-                        f"{start.name!r} {start.src_loc} scheduled before {end.name!r} {end.src_loc} "
-                        "but defined afterwards"
-                    )
+                    raise RuntimeError(f"{start!r} scheduled before {end!r} but defined afterwards")
 
             for trans_start in method_map.transactions_for(start):
                 for trans_end in method_map.transactions_for(end):
@@ -514,12 +511,7 @@ class TransactionManager(Elaboratable):
             for sim_elem in elem.simultaneous_list:
                 for tr1, tr2 in product(method_map.transactions_for(elem), method_map.transactions_for(sim_elem)):
                     if tr1 in independents[tr2]:
-                        raise RuntimeError(
-                            textwrap.dedent(
-                                f"Unsatisfiable simultaneity constraints for '{elem.name}' {elem.src_loc} "
-                                f"and '{sim_elem.name}' {sim_elem.src_loc}"
-                            )
-                        )
+                        raise RuntimeError(f"Unsatisfiable simultaneity constraints for {elem!r} and {sim_elem!r}")
                     simultaneous.add(frozenset({tr1, tr2}))
                     edge_ends.setdefault(frozenset({(tr1, elem), (tr2, sim_elem)}), ((tr1, elem), (tr2, sim_elem)))
 
@@ -610,8 +602,8 @@ class TransactionManager(Elaboratable):
                     raise RuntimeError(
                         textwrap.dedent(
                             f"""
-                        Transaction '{transaction.name}' {transaction.src_loc} is ready
-                        dependent on transaction '{dep.name}' {dep.src_loc}, but they are
+                        Transaction {transaction!r} is ready
+                        dependent on transaction {dep!r}, but they are
                         in conflict. This will lead to a deadlock.
                         """
                         )
@@ -663,12 +655,12 @@ class TransactionManager(Elaboratable):
 
         for method in method_map.called_methods:
             if method.single_caller and len(method_args[method]) > 1:
-                raise RuntimeError(f"Single-caller method '{method.name}' {method.src_loc} called more than once")
+                raise RuntimeError(f"Single-caller method {method!r} called more than once")
             runs = Cat(method_runs[method])
             try:
                 m.d.comb += assign(method.data_in, method.combiner(m, method_args[method], runs), fields=AssignType.ALL)
             except Exception as e:
-                e.add_note(f"In combiner of method '{method.name}' {method.src_loc} defined at {method.def_src_loc}")
+                e.add_note(f"In combiner of method {method!r}")
                 raise
 
         m.submodules._transactron_schedulers = ModuleConnector(*[self.cc_scheduler(cgr, cc, porder) for cc in ccs])

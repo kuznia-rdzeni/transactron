@@ -63,6 +63,10 @@ class MethodMock:
         self._effects: list[Callable[[], None]] = []
         self._freeze = False
 
+    def __repr__(self) -> str:
+        method = self.adapter.iface
+        return f"<MethodMock of '{method.name}' at {method.src_loc} defined at {self.src_loc}>"
+
     _current_mock: Optional["MethodMock"] = None
 
     @staticmethod
@@ -125,10 +129,7 @@ class MethodMock:
             try:
                 sim.set(self.adapter.data_in, ret)
             except Exception as e:
-                method = self.adapter.iface
-                e.add_note(
-                    f"In return value of mock of method '{method.name}' {method.src_loc} defined at {self.src_loc}"
-                )
+                e.add_note(f"In return value of {self!r}")
                 raise
 
     async def validate_arguments_process(self, sim: SimulatorContext) -> None:

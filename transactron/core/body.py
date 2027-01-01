@@ -76,9 +76,10 @@ class Body(TransactionBase["Body"]):
         self.method_calls = defaultdict(list)
 
         if self.nonexclusive and len(self.data_in.as_value()) != 0 and combiner is None:
-            raise ValueError(
-                f"Nonexclusive method '{name}' {src_loc} defined at {def_src_loc} with inputs requires a combiner"
-            )
+            raise ValueError(f"Nonexclusive method {self!r} with inputs requires a combiner")
+
+    def __repr__(self) -> str:
+        return f"<Body of '{self.name}' at {self.src_loc} defined at {self.def_src_loc}>"
 
     def is_conditional(self, ctrl_path: CtrlPath) -> bool:
         """Decides if a control path inside this body is guarded by a condition.

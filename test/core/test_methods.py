@@ -415,7 +415,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
                     pass
 
         provider_loc = find_src_loc_re(TestInvalidMethods.test_redefine_provided, "other = Method()")
-        self.assert_re(f"already provided by 'other' {provider_loc}", Redefine())
+        self.assert_re(f"already provided by <Method 'other' at {provider_loc}>", Redefine())
 
     def test_redefine_transaction(self):
         m = TModule()
@@ -425,7 +425,7 @@ class TestInvalidMethods(TestCaseWithSimulator):
             pass
         decl_loc = find_src_loc_re(TestInvalidMethods.test_redefine_transaction, "trans = Transaction()")
         first_loc = find_src_loc_re(TestInvalidMethods.test_redefine_transaction, "with trans.body(m):")
-        with pytest.raises(RuntimeError, match=f"Transaction 'trans' {decl_loc} already defined at {first_loc}"):
+        with pytest.raises(RuntimeError, match=f"<Transaction 'trans' at {decl_loc}> already defined at {first_loc}"):
             with trans.body(m):
                 pass
 
@@ -454,7 +454,8 @@ class TestInvalidMethods(TestCaseWithSimulator):
         m = TModule()
         m._MustUse__silence = True  # type: ignore
         meth = Method(i=[("foo", 3)])
-        with pytest.raises(KeyError, match=r"call of method 'meth' .*test_methods\.py:\d+"):
+        decl_loc = find_src_loc_re(TestInvalidMethods.test_call_invalid_argument, "meth = Method(")
+        with pytest.raises(KeyError, match=f"call of <Method 'meth' at {decl_loc}>"):
             with Transaction().body(m):
                 meth(m, bar=Signal(3))
 
@@ -464,7 +465,9 @@ class TestInvalidMethods(TestCaseWithSimulator):
         meth = Method(o=[("foo", 3)])
         decl_loc = find_src_loc_re(TestInvalidMethods.test_return_invalid_value, "meth = Method(")
         def_loc = find_src_loc_re(TestInvalidMethods.test_return_invalid_value, "@def_method(")
-        with pytest.raises(KeyError, match=f"return value of method 'meth' {decl_loc} defined at {def_loc}"):
+        with pytest.raises(
+            KeyError, match=f"return value of method <Body of 'meth' at {decl_loc} defined at {def_loc}>"
+        ):
 
             @def_method(m, meth)
             def _():
@@ -476,7 +479,9 @@ class TestInvalidMethods(TestCaseWithSimulator):
         meths = Methods(2, o=[("foo", 3)])
         decl_loc = find_src_loc_re(TestInvalidMethods.test_def_methods_return_invalid_value, "meths = Methods(")
         def_loc = find_src_loc_re(TestInvalidMethods.test_def_methods_return_invalid_value, "@def_methods(")
-        with pytest.raises(KeyError, match=f"return value of method 'meths0' {decl_loc} defined at {def_loc}"):
+        with pytest.raises(
+            KeyError, match=f"return value of method <Body of 'meths0' at {decl_loc} defined at {def_loc}>"
+        ):
 
             @def_methods(m, meths)
             def _(_):
@@ -499,7 +504,9 @@ class TestInvalidMethods(TestCaseWithSimulator):
 
         decl_loc = find_src_loc_re(TestInvalidMethods.test_combiner_invalid_value, "meth = Method(")
         def_loc = find_src_loc_re(TestInvalidMethods.test_combiner_invalid_value, "@def_method(")
-        self.assert_raises(KeyError, f"combiner of method 'meth' {decl_loc} defined at {def_loc}", InvalidCombiner())
+        self.assert_raises(
+            KeyError, f"combiner of method <Body of 'meth' at {decl_loc} defined at {def_loc}>", InvalidCombiner()
+        )
 
     def test_nonexclusive_without_combiner(self):
         m = TModule()
@@ -507,7 +514,10 @@ class TestInvalidMethods(TestCaseWithSimulator):
         meth = Method(i=[("foo", 3)])
         decl_loc = find_src_loc_re(TestInvalidMethods.test_nonexclusive_without_combiner, "meth = Method(")
         def_loc = find_src_loc_re(TestInvalidMethods.test_nonexclusive_without_combiner, "with meth.body(")
-        with pytest.raises(ValueError, match=f"'meth' {decl_loc} defined at {def_loc} with inputs requires a combiner"):
+        with pytest.raises(
+            ValueError,
+            match=f"<Body of 'meth' at {decl_loc} defined at {def_loc}> with inputs requires a combiner",
+        ):
             with meth.body(m, nonexclusive=True):
                 pass
 
